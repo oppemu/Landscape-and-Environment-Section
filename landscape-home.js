@@ -77,7 +77,8 @@ function start(){
  read.target='_blank';read.rel='noopener noreferrer';
  controls.append(prev,counter,next,play);copy.append(chip,h,desc,credit,read,controls);hero.append(media,copy);
  const notices=$('section','lh-board');notices.append($('h2','','ข่าวสารและเรื่องน่ารู้'));const grid=$('div','lh-grid');notices.append(grid);
- root.append(top,hero,notices);target.prepend(root);
+ const feedMount=target.querySelector('[data-op-feed]');
+ if(feedMount){root.append(hero,notices);feedMount.append(root);}else{root.append(top,hero,notices);target.prepend(root);}
  let pictures=[], articles=fallback, feed=[],slides=[],i=0,timer=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,hover=false,focused=false,loaded=0,busy=false;
  function img(data,lazy){const el=$('img');el.alt=data.alt||'';el.loading=lazy?'lazy':'eager';el.decoding='async';el.referrerPolicy='no-referrer';el.addEventListener('error',()=>el.remove(),{once:true});el.src=data.image;return el;}
  function show(){
@@ -88,7 +89,7 @@ function start(){
   counter.textContent=String(i+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0');controls.hidden=slides.length<2;
   play.textContent=paused?'เล่น':'หยุด';play.setAttribute('aria-label',paused?'เล่นสไลด์อัตโนมัติ':'หยุดการเปลี่ยนสไลด์อัตโนมัติ');
  }
- function arm(){clearTimeout(timer);if(!paused&&!hover&&!focused&&!document.hidden&&!target.hidden&&slides.length>1)timer=setTimeout(()=>step(1),6500);}
+ function arm(){clearTimeout(timer);if(!paused&&!hover&&!focused&&!document.hidden&&!target.hidden&&!target.querySelector('.op-home')?.classList.contains('op-paused')&&slides.length>1)timer=setTimeout(()=>step(1),6500);}
  function step(n){i=(i+n+slides.length)%slides.length;show();arm();}
  function render(r){
   const featured=clean(pictures); const articleRows=clean(r); feed=featured.concat(articleRows); const current=slides[i]?.title; slides=featured.filter(x=>x.key); i=Math.max(0,slides.findIndex(x=>x.title===current)); show();arm();
@@ -111,6 +112,7 @@ function start(){
  media.addEventListener('touchend',e=>{if(swipe!==null&&slides.length>1){const dx=e.changedTouches[0].screenX-swipe;if(Math.abs(dx)>45)step(dx<0?1:-1);}swipe=null;},{passive:true});
  const wake=()=>{arm();if(!document.hidden){update();if(!target.hidden && !document.body.classList.contains('profile-required')) window.LandscapePaFeed.refresh();}};
  new MutationObserver(wake).observe(target,{attributes:true,attributeFilter:['hidden']});
+ target.querySelector('.op-home')?.addEventListener('op:motion',arm);
  document.addEventListener('visibilitychange',wake);window.addEventListener('pageshow',wake);
  window.LandscapePaFeed.subscribe(items=>{pictures=items;render(articles);});
  render(articles);wake();

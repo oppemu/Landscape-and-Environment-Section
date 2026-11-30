@@ -80,10 +80,10 @@ const options=a=>a.map(t=>'<option>'+escapeHtml(t)+'</option>').join('');
 const select=(name,label,a)=>'<div class="group"><label for="'+name+'" class="lbl">'+escapeHtml(label)+'</label><select id="'+name+'" name="'+name+'"><option value="">เลือกสถานที่</option>'+options(a)+'</select></div>';
 function choices(type,name,label,a,withOther=false){return '<fieldset><legend>'+escapeHtml(label)+'</legend><div class="options">'+a.map(t=>'<label class="choice"><input type="'+type+'" name="'+name+'" value="'+escapeHtml(t)+'"><span>'+escapeHtml(t)+'</span></label>').join('')+(withOther?'<label class="choice"><input type="radio" name="'+name+'" value="__other" aria-controls="'+name+'-other"><span>อื่นๆ</span></label>':'')+'</div>'+(withOther?'<div class="other" id="'+name+'-other" hidden><label class="lbl" for="'+name+'-text">ระบุงานอื่นๆ</label><input type="text" id="'+name+'-text" name="'+name+'Other" disabled></div>':'')+'</fieldset>'}
 // ใช้ชื่อแสดงผลของโปรไฟล์ในแอปเท่านั้น ไม่ได้ให้สิทธิ์เข้าถึงฐานข้อมูล
-const reportMeta=n=>'<div class="meta report-meta" role="group" aria-label="ข้อมูลร่วมของรายงาน"><div class="group"><label class="lbl" for="work-date-'+n+'">วันที่ปฏิบัติงาน <span class="required" aria-hidden="true">*</span></label><input id="work-date-'+n+'" data-work-date type="date" aria-required="true"><p class="hint">เปลี่ยนวันที่ได้ วันที่นี้ใช้กับทุกรายการในรายงาน</p></div><div class="group"><label class="lbl" for="worker-'+n+'">ชื่อผู้ปฏิบัติงาน</label><input id="worker-'+n+'" data-worker type="text" readonly placeholder="ใช้ชื่อโปรไฟล์จากแอป"></div></div>';
+const reportMeta=n=>'<div class="meta report-meta" role="group" aria-label="ข้อมูลร่วมของรายงาน"><div class="group"><label class="lbl" for="work-date-'+n+'">วันที่ปฏิบัติงาน <span class="required" aria-hidden="true">*</span></label><input id="work-date-'+n+'" data-work-date type="date" aria-required="true"></div><div class="group"><label class="lbl" for="worker-'+n+'">ชื่อผู้ปฏิบัติงาน</label><input id="worker-'+n+'" data-worker type="text" readonly></div></div>';
 for(let n=1;n<=5;n++){
   const p='photo'+n;
-  $('#activities').insertAdjacentHTML('beforeend','<details class="activity card" id="activity'+n+'"><summary><span class="number" aria-hidden="true">'+n+'</span><span class="sum-name">รายการงานที่ '+n+'</span><span class="sum-state" id="status'+n+'">ยังไม่ได้กรอก</span></summary><div class="sectionbody pad">'+reportMeta(n)+choices('radio','task'+n,n+(n===3?'.':'. ')+'รายละเอียดการปฏิบัติงาน',tasks,true)+'<div class="field-row">'+select('place'+n,'สถานที่ ที่ '+n,n===5?places.concat('สนามฟุตบอล'):places)+'<div class="group"><label class="lbl" for="'+p+'">รูปภาพ</label><div class="attachment"><input id="'+p+'" name="'+p+'" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="'+p+'-help '+p+'-status" multiple><p class="hint" id="'+p+'-help">แนบได้ไม่เกิน 5 รูปต่อรายการ รูปใหญ่จะย่อก่อนส่ง</p><p class="file-state" id="'+p+'-status" role="status"></p></div></div></div></div></details>');
+  $('#activities').insertAdjacentHTML('beforeend','<details class="activity card" id="activity'+n+'"><summary><span class="number" aria-hidden="true">'+n+'</span><span class="sum-name">รายการงานที่ '+n+'</span><span class="sum-state" id="status'+n+'">ยังไม่ได้กรอก</span></summary><div class="sectionbody pad">'+reportMeta(n)+choices('radio','task'+n,n+(n===3?'.':'. ')+'รายละเอียดการปฏิบัติงาน',tasks,true)+'<div class="field-row">'+select('place'+n,'สถานที่ ที่ '+n,n===5?places.concat('สนามฟุตบอล'):places)+'<div class="group"><label class="lbl" for="'+p+'">รูปภาพ</label><div class="attachment"><input id="'+p+'" name="'+p+'" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="'+p+'-status" multiple><p class="file-state" id="'+p+'-status" role="status"></p></div></div></div></div></details>');
 }
 $('#super-fields').innerHTML='<div class="group"><label class="lbl" for="supervisorName">ผู้ควบคุมงาน (ฟุ้ง/ฟ้ากรอกข้อมูลเอง)</label><input type="text" maxlength="180" id="supervisorName"></div>'+choices('radio','specialTask','รายละเอียดการปฏิบัติงาน (ฟุ้ง/ฟ้ากรอกข้อมูลเอง)',[tasks[10],tasks[7]])+select('specialPlace','ข้อนี้ ฟุ้ง / ฟ้า กรอกข้อมูลเอง',specialPlaces)+choices('checkbox','plant','ชนิดต้นไม้ที่ใช้ประดับ (ฟุ้ง/ฟ้ากรอกข้อมูลเอง)',plants);
 const form=$('#preview'), all=Array.from(document.querySelectorAll('.activity')), result=$('#result'), toggle=$('#toggle-activities');
@@ -119,9 +119,16 @@ window.addEventListener('message',event=>{
 });
 window.addEventListener('pageshow',refreshDefaults);
 function groupState(n){const t=form.querySelector('[name="task'+n+'"]:checked'), other=t?.value==='__other', desc=$('#task'+n+'-text'); $('#task'+n+'-other').hidden=!other;desc.disabled=!other;const el=$('#status'+n);el.textContent=t?(other?desc.value.trim()||'อื่นๆ':t.value):$('#place'+n).value||($('#photo'+n).files.length?'เลือกไฟล์แล้ว':'ยังไม่ได้กรอก');}
+const supervisorPanel=$('#supervisor');
+const panels=[...all,supervisorPanel];
+function revealOnly(panel){panels.forEach(item=>{item.open=item===panel;});syncToggle();}
+panels.forEach(panel=>panel.querySelector('summary').addEventListener('click',event=>{
+  if(panel.open)return;
+  event.preventDefault();revealOnly(panel);
+}));
 function syncToggle(){toggle.textContent=all.every(d=>d.open)?'พับทุกรายการ':'เปิดทุกรายการ';}
 all.forEach((d,i)=>{const n=i+1;d.addEventListener('toggle',syncToggle);d.addEventListener('change',e=>{if(e.target.type==='file'){const input=e.target, s=$('#photo'+n+'-status'), count=input.files.length, invalid=count>5||[...input.files].some(f=>f.size>10*1024*1024);if(invalid)input.value='';s.classList.toggle('bad',invalid);s.textContent=invalid?'เลือกใหม่: ไม่เกิน 5 ไฟล์และ 10 MB ต่อไฟล์':count?'เลือกแล้ว '+count+' รูป':'';} groupState(n);});d.addEventListener('input',()=>groupState(n));});
-toggle.addEventListener('click',()=>{const open=!all.every(d=>d.open);all.forEach(d=>{d.open=open});syncToggle();});
+toggle.addEventListener('click',()=>{const open=!all.every(d=>d.open);supervisorPanel.open=false;all.forEach(d=>{d.open=open});syncToggle();});
 // เก็บร่างไว้จนกว่าจะได้รับรหัสรายงานยืนยันจากฐานข้อมูล
 let pending=false;
 const choose=name=>form.querySelector('[name="'+name+'"]:checked')?.value||'';
@@ -149,16 +156,16 @@ form.addEventListener('submit',async event=>{
     const api=window.parent.UnifiedApi;api.endpoint();
     if(!dateEdited)syncDate(today());
     const worker=getWorker();
-    if(!reportDate){all[0].open=true;dateFields[0].focus();throw Error('กรุณาระบุวันที่ปฏิบัติงาน');}
+    if(!reportDate){revealOnly(all[0]);dateFields[0].focus();throw Error('กรุณาระบุวันที่ปฏิบัติงาน');}
     if(!worker)throw Error('กรุณาเลือกชื่อโปรไฟล์ในแอปก่อนส่งรายงาน');
     const payload={workDate:reportDate,worker,supervisor:val('supervisorName'),activities:[],specialTask:choose('specialTask'),specialPlace:val('specialPlace'),plants:[...form.querySelectorAll('[name="plant"]:checked')].map(x=>x.value),pots:val('pots'),start:val('start'),end:val('end'),other:val('other')};
     controls.forEach(x=>x.disabled=true);report('pending','กำลังเตรียมรูปและส่งรายงาน…');
     let total=0;
     for(let n=1;n<=5;n++){
       const selected=choose('task'+n);const task=selected==='__other'?val('task'+n+'-text'):selected;
-      if(selected==='__other'&&!task){all[n-1].open=true;throw Error('ระบุงานอื่น ๆ ในรายการที่ '+n);}
+      if(selected==='__other'&&!task){revealOnly(all[n-1]);throw Error('ระบุงานอื่น ๆ ในรายการที่ '+n);}
       const files=[...$('#photo'+n).files];
-      if(files.length>5){all[n-1].open=true;throw Error('รายการที่ '+n+' แนบได้ไม่เกิน 5 รูป');}
+      if(files.length>5){revealOnly(all[n-1]);throw Error('รายการที่ '+n+' แนบได้ไม่เกิน 5 รูป');}
       const photos=[];
       for(const file of files){const ready=await photo(file,api);total+=ready.base64.length;if(total>6000000)throw Error('รูปทั้งหมดมีขนาดรวมมากเกินไป ลองลดจำนวนรูป');photos.push({mimeType:ready.mimeType,base64:ready.base64});}
       payload.activities.push({task,place:val('place'+n),photos});
