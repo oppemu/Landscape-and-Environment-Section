@@ -16,7 +16,7 @@ body.app-embedded>.container{padding:0!important;max-width:760px!important}
 #orphanForm button[type=button]{background:#fff;color:var(--primary);border:1px solid #c7d6cb}
 #orphanForm button:hover:not(:disabled){filter:brightness(.96)}
 #orphanForm button:disabled{background:#dce5df!important;border-color:#dce5df!important;color:#64726a!important;cursor:not-allowed;opacity:1}
-#orphanNotice:not([hidden]){padding:12px 14px;background:#fff7e8;border:1px solid #e5d2ad;border-radius:7px;font-size:14px}
+#orphanNotice:not([hidden]),#orphanWeightNotice:not([hidden]){padding:12px 14px;background:#fff7e8;border:1px solid #e5d2ad;border-radius:7px;font-size:14px}
 .skip-link{position:absolute;left:12px;top:-100px;background:#fff;color:var(--primary);padding:12px;z-index:20}.skip-link:focus{top:12px}
 :focus-visible{outline:3px solid var(--secondary);outline-offset:3px}
 @media(max-width:800px){body.app-embedded>.container{width:calc(100% - 32px)!important}.module-toolbar{padding:20px 16px 16px}.division-masthead{padding:12px 16px}}
