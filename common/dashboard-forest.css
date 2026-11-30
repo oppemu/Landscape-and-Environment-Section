@@ -534,3 +534,32 @@
     transform:none !important;
   }
 }
+/* One forest palette for waste bars and matching category cards. */
+@media screen {
+  #dashboard-overview #dashboard-results :is(.dash-waste-bars .dash-column,.dash-five > .dash-stat) {
+    --forest-bar-edge:#8ad6a8; --forest-bar-mid:#318158; --forest-bar-deep:#17563d;
+  }
+  #dashboard-overview #dashboard-results :is(.dash-waste-bars .dash-column,.dash-five > .dash-stat)[data-color="1"] {
+    --forest-bar-edge:#aed894; --forest-bar-mid:#558647; --forest-bar-deep:#355d31;
+  }
+  #dashboard-overview #dashboard-results :is(.dash-waste-bars .dash-column,.dash-five > .dash-stat)[data-color="2"] {
+    --forest-bar-edge:#83cab5; --forest-bar-mid:#297e68; --forest-bar-deep:#155747;
+  }
+  #dashboard-overview #dashboard-results :is(.dash-waste-bars .dash-column,.dash-five > .dash-stat)[data-color="3"] {
+    --forest-bar-edge:#7fbea5; --forest-bar-mid:#327660; --forest-bar-deep:#164b3e;
+  }
+  #dashboard-overview #dashboard-results :is(.dash-waste-bars .dash-column,.dash-five > .dash-stat)[data-color="4"] {
+    --forest-bar-edge:#99cdb2; --forest-bar-mid:#437960; --forest-bar-deep:#295441;
+  }
+  #dashboard-overview #dashboard-results :is(.dash-waste-bars .dash-column,.dash-five > .dash-stat)[data-color="5"] {
+    --forest-bar-edge:#c0dd99; --forest-bar-mid:#6c8746; --forest-bar-deep:#405a2c;
+  }
+  #dashboard-overview #dashboard-results .dash-waste-bars .dash-column .dash-bar {
+    background:linear-gradient(90deg,var(--forest-bar-mid),var(--forest-bar-edge) 24%,var(--forest-bar-mid) 55%,var(--forest-bar-deep));
+    border-radius:10px 10px 2px 2px;
+    box-shadow:inset 0 1px 0 #f3ffec9a,0 5px 12px #14372832;
+  }
+  #dashboard-overview #dashboard-results .dash-waste-bars .dash-column[data-selected="true"] .dash-bar {
+    box-shadow:inset 0 0 0 2px #124e36,0 5px 12px #14372838;
+  }
+}
