@@ -79,13 +79,45 @@ const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const options=a=>a.map(t=>'<option>'+escapeHtml(t)+'</option>').join('');
 const select=(name,label,a)=>'<div class="group"><label for="'+name+'" class="lbl">'+escapeHtml(label)+'</label><select id="'+name+'" name="'+name+'"><option value="">เลือกสถานที่</option>'+options(a)+'</select></div>';
 function choices(type,name,label,a,withOther=false){return '<fieldset><legend>'+escapeHtml(label)+'</legend><div class="options">'+a.map(t=>'<label class="choice"><input type="'+type+'" name="'+name+'" value="'+escapeHtml(t)+'"><span>'+escapeHtml(t)+'</span></label>').join('')+(withOther?'<label class="choice"><input type="radio" name="'+name+'" value="__other" aria-controls="'+name+'-other"><span>อื่นๆ</span></label>':'')+'</div>'+(withOther?'<div class="other" id="'+name+'-other" hidden><label class="lbl" for="'+name+'-text">ระบุงานอื่นๆ</label><input type="text" id="'+name+'-text" name="'+name+'Other" disabled></div>':'')+'</fieldset>'}
-// ไม่เผยแพร่รายชื่อบุคลากรไว้ในชุดโค้ดสาธารณะ
+// ใช้ชื่อแสดงผลของโปรไฟล์ในแอปเท่านั้น ไม่ได้ให้สิทธิ์เข้าถึงฐานข้อมูล
+const reportMeta=n=>'<div class="meta report-meta" role="group" aria-label="ข้อมูลร่วมของรายงาน"><div class="group"><label class="lbl" for="work-date-'+n+'">วันที่ปฏิบัติงาน <span class="required" aria-hidden="true">*</span></label><input id="work-date-'+n+'" data-work-date type="date" aria-required="true"><p class="hint">เปลี่ยนวันที่ได้ วันที่นี้ใช้กับทุกรายการในรายงาน</p></div><div class="group"><label class="lbl" for="worker-'+n+'">ชื่อผู้ปฏิบัติงาน</label><input id="worker-'+n+'" data-worker type="text" readonly placeholder="ใช้ชื่อโปรไฟล์จากแอป"></div></div>';
 for(let n=1;n<=5;n++){
   const p='photo'+n;
-  $('#activities').insertAdjacentHTML('beforeend','<details class="activity card" id="activity'+n+'"'+(n===1?' open':'')+'><summary><span class="number" aria-hidden="true">'+n+'</span><span class="sum-name">รายการงานที่ '+n+'</span><span class="sum-state" id="status'+n+'">ยังไม่ได้กรอก</span></summary><div class="sectionbody pad">'+choices('radio','task'+n,n+(n===3?'.':'. ')+'รายละเอียดการปฏิบัติงาน',tasks,true)+'<div class="field-row">'+select('place'+n,'สถานที่ ที่ '+n,n===5?places.concat('สนามฟุตบอล'):places)+'<div class="group"><label class="lbl" for="'+p+'">รูปภาพ</label><div class="attachment"><input id="'+p+'" name="'+p+'" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="'+p+'-help '+p+'-status" multiple><p class="hint" id="'+p+'-help">แนบได้ไม่เกิน 5 รูปต่อรายการ รูปใหญ่จะย่อก่อนส่ง</p><p class="file-state" id="'+p+'-status" role="status"></p></div></div></div></div></details>');
+  $('#activities').insertAdjacentHTML('beforeend','<details class="activity card" id="activity'+n+'"><summary><span class="number" aria-hidden="true">'+n+'</span><span class="sum-name">รายการงานที่ '+n+'</span><span class="sum-state" id="status'+n+'">ยังไม่ได้กรอก</span></summary><div class="sectionbody pad">'+reportMeta(n)+choices('radio','task'+n,n+(n===3?'.':'. ')+'รายละเอียดการปฏิบัติงาน',tasks,true)+'<div class="field-row">'+select('place'+n,'สถานที่ ที่ '+n,n===5?places.concat('สนามฟุตบอล'):places)+'<div class="group"><label class="lbl" for="'+p+'">รูปภาพ</label><div class="attachment"><input id="'+p+'" name="'+p+'" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="'+p+'-help '+p+'-status" multiple><p class="hint" id="'+p+'-help">แนบได้ไม่เกิน 5 รูปต่อรายการ รูปใหญ่จะย่อก่อนส่ง</p><p class="file-state" id="'+p+'-status" role="status"></p></div></div></div></div></details>');
 }
 $('#super-fields').innerHTML='<div class="group"><label class="lbl" for="supervisorName">ผู้ควบคุมงาน (ฟุ้ง/ฟ้ากรอกข้อมูลเอง)</label><input type="text" maxlength="180" id="supervisorName"></div>'+choices('radio','specialTask','รายละเอียดการปฏิบัติงาน (ฟุ้ง/ฟ้ากรอกข้อมูลเอง)',[tasks[10],tasks[7]])+select('specialPlace','ข้อนี้ ฟุ้ง / ฟ้า กรอกข้อมูลเอง',specialPlaces)+choices('checkbox','plant','ชนิดต้นไม้ที่ใช้ประดับ (ฟุ้ง/ฟ้ากรอกข้อมูลเอง)',plants);
 const form=$('#preview'), all=Array.from(document.querySelectorAll('.activity')), result=$('#result'), toggle=$('#toggle-activities');
+const dateFields=Array.from(form.querySelectorAll('[data-work-date]'));
+const workerFields=Array.from(form.querySelectorAll('[data-worker]'));
+const bangkokDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit'});
+function today(){
+  const parts=Object.fromEntries(bangkokDate.formatToParts(new Date()).map(p=>[p.type,p.value]));
+  return [parts.year,parts.month,parts.day].join('-');
+}
+let reportDate='', dateEdited=false;
+function syncDate(value){
+  reportDate=value;
+  dateFields.forEach(field=>{if(field.value!==value)field.value=value;});
+}
+dateFields.forEach(field=>field.addEventListener('change',()=>{dateEdited=true;syncDate(field.value);}));
+function getWorker(){
+  try { if(window.parent!==window && window.parent.location.origin===location.origin){
+    const name=window.parent.HubSelectedProfile?.get?.()?.name;
+    if(typeof name==='string' && name.trim().length<=180 && !/[<>]/u.test(name))return name.trim();
+  }} catch (_) {}
+  return '';
+}
+function refreshDefaults(){
+  if(!dateEdited)syncDate(today());
+  const name=getWorker();
+  workerFields.forEach(field=>{field.value=name;});
+}
+refreshDefaults();
+window.addEventListener('message',event=>{
+  if(window.parent===window || event.source!==window.parent || event.origin!==location.origin)return;
+  if(event.data?.type==='HUB_PROFILE'||event.data?.type==='HUB_ACTIVATE')refreshDefaults();
+});
+window.addEventListener('pageshow',refreshDefaults);
 function groupState(n){const t=form.querySelector('[name="task'+n+'"]:checked'), other=t?.value==='__other', desc=$('#task'+n+'-text'); $('#task'+n+'-other').hidden=!other;desc.disabled=!other;const el=$('#status'+n);el.textContent=t?(other?desc.value.trim()||'อื่นๆ':t.value):$('#place'+n).value||($('#photo'+n).files.length?'เลือกไฟล์แล้ว':'ยังไม่ได้กรอก');}
 function syncToggle(){toggle.textContent=all.every(d=>d.open)?'พับทุกรายการ':'เปิดทุกรายการ';}
 all.forEach((d,i)=>{const n=i+1;d.addEventListener('toggle',syncToggle);d.addEventListener('change',e=>{if(e.target.type==='file'){const input=e.target, s=$('#photo'+n+'-status'), count=input.files.length, invalid=count>5||[...input.files].some(f=>f.size>10*1024*1024);if(invalid)input.value='';s.classList.toggle('bad',invalid);s.textContent=invalid?'เลือกใหม่: ไม่เกิน 5 ไฟล์และ 10 MB ต่อไฟล์':count?'เลือกแล้ว '+count+' รูป':'';} groupState(n);});d.addEventListener('input',()=>groupState(n));});
@@ -115,7 +147,11 @@ form.addEventListener('submit',async event=>{
   try {
     if(window.parent===window||window.parent.location.origin!==location.origin||!window.parent.UnifiedApi)throw Error('กรุณาเปิดรายงานจากเมนูแบบฟอร์มในแอป');
     const api=window.parent.UnifiedApi;api.endpoint();
-    const payload={workDate:val('date'),worker:val('worker'),supervisor:val('supervisorName'),activities:[],specialTask:choose('specialTask'),specialPlace:val('specialPlace'),plants:[...form.querySelectorAll('[name="plant"]:checked')].map(x=>x.value),pots:val('pots'),start:val('start'),end:val('end'),other:val('other')};
+    if(!dateEdited)syncDate(today());
+    const worker=getWorker();
+    if(!reportDate){all[0].open=true;dateFields[0].focus();throw Error('กรุณาระบุวันที่ปฏิบัติงาน');}
+    if(!worker)throw Error('กรุณาเลือกชื่อโปรไฟล์ในแอปก่อนส่งรายงาน');
+    const payload={workDate:reportDate,worker,supervisor:val('supervisorName'),activities:[],specialTask:choose('specialTask'),specialPlace:val('specialPlace'),plants:[...form.querySelectorAll('[name="plant"]:checked')].map(x=>x.value),pots:val('pots'),start:val('start'),end:val('end'),other:val('other')};
     controls.forEach(x=>x.disabled=true);report('pending','กำลังเตรียมรูปและส่งรายงาน…');
     let total=0;
     for(let n=1;n<=5;n++){
@@ -133,5 +169,12 @@ form.addEventListener('submit',async event=>{
   }catch(e){report('error',e.message||'ยังยืนยันผลไม่ได้ กรุณาลองอีกครั้ง');}
   finally{controls.forEach((x,i)=>x.disabled=states[i]);pending=false;}
 });
-form.addEventListener('reset',()=>{result.hidden=true;setTimeout(()=>all.forEach((_,i)=>{const n=i+1;groupState(n);const s=$('#photo'+n+'-status');s.textContent='';s.classList.remove('bad')}),0);});
+form.addEventListener('reset',()=>{
+  result.hidden=true;
+  setTimeout(()=>{
+    dateEdited=false;refreshDefaults();
+    all.forEach((d,i)=>{d.open=false;const n=i+1;groupState(n);const s=$('#photo'+n+'-status');s.textContent='';s.classList.remove('bad');});
+    $('#supervisor').open=false;syncToggle();
+  },0);
+});
 form.addEventListener('input',()=>{result.hidden=true});
