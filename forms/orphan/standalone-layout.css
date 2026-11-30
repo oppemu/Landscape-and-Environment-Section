@@ -10,3 +10,16 @@
 @media(max-width:600px){.module-toolbar{padding:7px 0}#orphanForm{padding:24px}} /* คง form padding จาก app-form.css ไม่ใช้ระยะใหม่ที่เดาเอง */
 
 .orphan-backup-link{margin:12px 0 0;text-align:center}
+
+/* One vertical rhythm for all visible form fields, including generated weight rows. */
+#orphanForm{--orphan-field-gap:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--orphan-field-gap)}
+#orphanForm>.division-masthead,#orphanForm>.module-toolbar{margin:0;min-height:0;padding:0}
+#orphanForm>.form-section{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--orphan-field-gap);padding:0!important;margin:0!important}
+#orphanForm .form-group,#orphanForm .waste-weight-row,#orphanForm .waste-weight-row label,#orphanForm #orphanNotice,#orphanForm #orphanWeightNotice,#orphanForm button,#orphanForm #photoPreview,#orphanForm .orphan-backup-link{margin:0}
+#orphanForm label{margin:0 0 6px}
+#orphanForm #wasteWeights{display:grid;gap:var(--orphan-field-gap)}
+#orphanForm #wasteWeights:empty,#orphanForm #photoStatus:empty{display:none}
+#orphanForm .waste-weight-row input{margin:6px 0 0}
+#orphanForm #photoHelp,#orphanForm #photoStatus{margin:6px 0 0}
+#orphanForm #photoRemove:not([hidden]),#orphanForm #photoPreview:not([hidden]){margin-top:8px}
+#orphanForm #orphanLineBrowserHelp p{margin:0}
