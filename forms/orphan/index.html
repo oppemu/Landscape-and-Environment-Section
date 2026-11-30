@@ -14,14 +14,14 @@
 <meta name="theme-color" content="#1e5631">
 <script src="thai-date.js" defer></script>
 <script src="config.js" defer></script>
-<script src="transport.js" defer></script>
+<script src="transport.js?v=orphan-photo-speed-20261130" defer></script>
 <script src="departments.js" defer></script>
 <script src="department-autocomplete.js" defer></script>
 <script src="waste-types.js" defer></script>
 <script src="waste-autocomplete.js" defer></script>
 <script src="waste-weights.js" defer></script>
-<script src="photo.js?v=large-photo-20261124" defer></script>
-<script src="script.js" defer></script>
+<script src="photo.js?v=orphan-photo-speed-20261130" defer></script>
+<script src="script.js?v=orphan-photo-speed-20261130" defer></script>
 </head>
 <body class="app-embedded">
 <a class="skip-link" href="#orphanForm">ข้ามไปกรอกข้อมูล</a>
@@ -33,6 +33,7 @@
 
 <div id="orphanNotice" role="status" aria-live="polite" hidden></div>
 <button id="retryConnection" type="button" hidden>ลองเชื่อมต่ออีกครั้ง</button>
+<a id="orphanOpenGoogle" target="_blank" rel="noopener noreferrer" hidden>เปิด Google เพื่อตรวจบัญชีมหิดล</a>
 <section class="form-section" aria-label="ทางเลือกสำหรับมือถือ"><p><strong>เชื่อมต่อ Google ไม่ได้?</strong> <a href="https://script.google.com/a/macros/mahidol.ac.th/s/AKfycbzUg3am2Ic-msNgkZiVqu8wc1E4cCoFKy7pGfDDp7zU00hqjJWN_anseWMABBiCYMA5ZQ/exec?mode=form" target="_blank" rel="noopener noreferrer" aria-describedby="orphanMobileHelp">เปิดฟอร์มโดยตรงด้วยบัญชีมหิดล (แท็บใหม่)</a></p><p id="orphanMobileHelp">ข้อมูลที่กรอกในหน้านี้จะไม่ย้ายไปอีกแท็บ ฟอร์มโดยตรงแนบ JPG หรือ PNG ได้ไม่เกิน 1 MB หากกดบันทึกแล้วแต่ยังยืนยันผลไม่ได้ ให้ผู้ดูแลตรวจรายการเดิมก่อนส่งใหม่</p></section>
 <div class="form-section">
 <div class="form-group"><label for="orphanDate">วัน/เดือน/ปี</label><input id="orphanDate" name="date" type="date" readonly data-hide-thai-date="1"></div>

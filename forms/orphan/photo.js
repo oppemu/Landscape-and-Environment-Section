@@ -2,8 +2,8 @@
 'use strict';
 
 // Keep the transport under the unchanged 1 MiB Apps Script limit, with some room for overhead.
-const OUTPUT_LIMIT=950*1024, LONG_EDGE=2048;
-const JPEG_QUALITY=[0.86,0.72,0.58,0.42];
+const OUTPUT_LIMIT=320*1024, LONG_EDGE=1440;
+const JPEG_QUALITY=[0.83,0.69,0.55,0.42];
 const field=document.getElementById('orphanPhoto');
 const preview=document.getElementById('photoPreview');
 // Allow this script to roll out safely if a tab still has the previous HTML cached.
@@ -99,7 +99,7 @@ async function prepare(file){
   const {img,release}=await loadImage(typed);
   try{
    if(!img.naturalWidth||!img.naturalHeight)throw errorDecode();
-   const blob=file.size<=OUTPUT_LIMIT?typed:await shrink(img);
+   const blob=file.size<=OUTPUT_LIMIT&&Math.max(img.naturalWidth,img.naturalHeight)<=LONG_EDGE?typed:await shrink(img);
    return {mimeType:blob.type,data:await readData(blob)};
   }finally{release();}
  }catch(e){
@@ -142,7 +142,7 @@ field.addEventListener('change',async()=>{
   if(n!==sequence)return;
   preview.src='data:'+photo.mimeType+';base64,'+photo.data;
   preview.hidden=false;
-  status.textContent=file.size>OUTPUT_LIMIT?'ย่อรูปแล้ว พร้อมบันทึก':'รูปพร้อมบันทึก';
+  status.textContent=(photo.mimeType!==file.type||photo.data.length<Math.ceil(file.size/3)*4)?'ย่อรูปแล้ว พร้อมบันทึก':'รูปพร้อมบันทึก';
  }catch(e){
   if(n!==sequence)return;
   // Keep the failed selection so submit never silently discards an intended attachment.

@@ -35,7 +35,7 @@
       url.searchParams.set('mode', 'relay'); url.searchParams.set('channel', channel); url.searchParams.set('origin', location.origin);
       frame = document.createElement('iframe'); frame.title = 'เชื่อมต่อฐานข้อมูล'; frame.hidden = true;
       frame.setAttribute('aria-hidden', 'true'); frame.referrerPolicy = 'no-referrer';
-      const timeout = setTimeout(() => { cleanup(); reject(error('ยังไม่ได้รับการตอบกลับจาก Google ภายใน 20 วินาที [CONNECT_TIMEOUT] ขั้นนี้ยังไม่ส่งข้อมูล ต้นทาง: '+location.origin+' ตรวจ ORPHAN_CONFIG.allowedOrigins และ Deployment หากเบราว์เซอร์บล็อก iframe ให้แจ้งผู้ดูแล ห้ามปิดการตรวจสิทธิ์เพื่อข้ามปัญหา', 'CONNECT_TIMEOUT')); }, 20000);
+      const timeout = setTimeout(() => { cleanup(); reject(error('ยังติดต่อ Google ไม่ได้ ข้อมูลยังไม่ถูกส่ง ลองเปิดหน้าตรวจบัญชีมหิดลแล้วกดเชื่อมต่ออีกครั้ง', 'CONNECT_TIMEOUT')); }, 120000);
       function cleanup() { clearTimeout(timeout); root.removeEventListener('message', onReady); }
       // ตรวจต้นทาง Google และ channel สุ่มก่อนยอมรับหน้าต่างตอบกลับ
       function onReady(event) {
@@ -67,7 +67,7 @@
     return getReady().then(() => new Promise((resolve, reject) => {
       if(expectedEndpoint && (endpoint()!==expectedEndpoint || transportEndpoint!==expectedEndpoint)){reject(error('ลิงก์เปลี่ยนระหว่างตรวจบัญชี ยังไม่ได้ส่งข้อมูล กรุณาตรวจลิงก์เดิม','CONFIG_CHANGED'));return;}
       const id = uid();
-      const timer = setTimeout(() => { pending.delete(id); reject(error('ยังยืนยันผลไม่ได้ กรุณาลองส่งรายการเดิมอีกครั้ง ระบบจะตรวจไม่ให้บันทึกซ้ำ', 'OUTCOME_UNCERTAIN')); }, 45000);
+      const timer = setTimeout(() => { pending.delete(id); reject(error('ยังยืนยันผลไม่ได้ กรุณาลองส่งรายการเดิมอีกครั้ง ระบบจะตรวจไม่ให้บันทึกซ้ำ', 'OUTCOME_UNCERTAIN')); }, req.action==='info'?90000:60000);
       pending.set(id, {resolve, reject, timer});
       peer.postMessage({type:'mu:request', channel, id, request:req}, peerOrigin);
     }));
