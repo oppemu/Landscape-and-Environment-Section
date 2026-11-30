@@ -94,6 +94,7 @@
     if(el.disabled||mount.dataset.templateAvailable==='false')return;
     el.disabled=true;error.hidden=true;
     try{
+      mount.dispatchEvent(new Event('pa:refresh-signature-dates'));
       const month=mount.dataset.documentMonth, pages=fromDocument(window.PaDraft?.project(mount.paPdfSnapshot||mount)||(mount.paPdfSnapshot||mount)), [pdf,logo]=await Promise.all([ready(),crest()]), def=definition(pages,logo);
       const bytes=await new Promise((yes,no)=>{
         const timeout=setTimeout(()=>no(Error('PDF timeout')),20000);

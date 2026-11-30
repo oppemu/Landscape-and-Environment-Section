@@ -1,6 +1,14 @@
 (() => {
   'use strict';
   const mount = document.getElementById('pa-layout-pages');
+  const preview = mount?.closest('.pa-paper-view');
+  if (preview && typeof ResizeObserver === 'function') {
+    const resizePreview = () => {
+      if (preview.clientWidth > 0) mount.style.setProperty('--pa-mobile-preview-scale', Math.min(1, preview.clientWidth / 1020));
+    };
+    resizePreview();
+    new ResizeObserver(resizePreview).observe(preview);
+  }
   const name = document.getElementById('pa-layout-name');
   const viewPeriod=document.getElementById('pa-layout-period');
   if (!mount || !name || !viewPeriod || !window.PaPagination || !window.PaEvidence) return;
@@ -36,7 +44,13 @@
     const parts=Object.fromEntries(thaiDate.formatToParts(now).map(p=>[p.type,p.value]));
     return parts.day+' '+parts.month+' พ.ศ. '+parts.year;
   }
-  function updateSignatureDate(){for(const el of mount.querySelectorAll('[data-pa-signature-date]'))el.textContent='วันที่ '+signatureDate();}
+  function updateSignatureDate(){
+    const label='วันที่ '+signatureDate();
+    for(const report of [mount,mount.paPdfSnapshot]){
+      if(report)for(const el of report.querySelectorAll('[data-pa-signature-date]'))el.textContent=label;
+    }
+  }
+  mount.addEventListener('pa:refresh-signature-dates',updateSignatureDate);
   function updateSignerPosition(person){
     const section=mount.querySelector('.pa-signatures');
     if(section?.dataset.reportOwner!==person)return;
@@ -146,9 +160,9 @@
       ];
       for(const [role,person,position,owner] of signers){
         const signer=node('div',{class:'pa-signature-person'});
-        signer.append(node('div',owner?{'data-pa-signature-fixed':''}:{},owner?'ลงชื่อ '+person+' '+role:'ลงชื่อ ..................................................... '+role),node('div',{'data-pa-signature-fixed':''},'('+person+')'),
+        signer.append(node('div',{'data-pa-signature-fixed':''},'ลงชื่อ '+person+' '+role),node('div',{'data-pa-signature-fixed':''},'('+person+')'),
           node('div',owner?{'data-pa-signature-fixed':'','data-pa-signature-position':''}:{'data-pa-signature-fixed':''},'ตำแหน่ง '+(position||'__________________________________')),
-          node('div',owner?{'data-pa-signature-fixed':'','data-pa-signature-date':''}:{},owner?'วันที่ '+signatureDate():'วันที่ ______ / ______ / ______'));
+          node('div',{'data-pa-signature-fixed':'','data-pa-signature-date':''},'วันที่ '+signatureDate()));
         signatures.append(signer);
       }
       last.querySelector('.pa-paper-foot').before(signatures);
@@ -435,8 +449,34 @@
       setAvailability(false,'ยังยืนยันรูปของเดือนนี้ไม่ได้ กรุณาเลือกชื่อหรือเดือนอีกครั้งก่อนบันทึก PDF');
     }
   }
+  let defaultOwnerGeneration=0,ownerManuallyPicked=false,lastPaProfile='';
+  const paProfileName=()=>{
+    const value=window.HubSelectedProfile?.get?.()?.name;
+    return safeName(value)&&!/[<>]/u.test(value)?normal(value):'';
+  };
+  async function openProfileReport(){
+    if(!publicOrigin||location.hash!=='#pa-online'||ownerManuallyPicked||selectedName)return;
+    const value=paProfileName();
+    if(!value)return;
+    const turn=++defaultOwnerGeneration;
+    loadPublicCatalog();loadPersonalReports();
+    await Promise.all([catalogPending,personalPending]);
+    if(turn!==defaultOwnerGeneration||location.hash!=='#pa-online'||ownerManuallyPicked||selectedName||paProfileName()!==value)return;
+    if(!personalReports?.has(value)&&!publicCatalog?.has(value))return;
+    name.value=value;
+    hide();
+    void selectTemplate(value);
+  }
   if(publicOrigin){
-    addEventListener('mu:profile-changed',()=>{evidenceRequests.clear();if(selectedName&&location.hash==='#pa-online')selectTemplate(selectedName);});
+    addEventListener('mu:profile-changed',()=>{
+      const profile=paProfileName();
+      if(profile===lastPaProfile){void openProfileReport();return;}
+      lastPaProfile=profile;
+      evidenceRequests.clear();defaultOwnerGeneration++;ownerManuallyPicked=false;
+      if(location.hash!=='#pa-online')return;
+      clearPrint();invalidate();name.value='';hide();
+      void openProfileReport();
+    });
     addEventListener('pagehide',()=>{evidenceRequests.clear();if(selectedName)invalidate();});
   }
 
@@ -488,7 +528,7 @@
     const names=[...entries.keys()].filter(n=>n.toLocaleLowerCase('th').includes(query)).slice(0,12);
     for(const value of names){
       const button=node('button',{type:'button'},value+(entries.get(value)==='profile'?' (ชื่อที่ใช้ในแอป)':''));
-      button.addEventListener('click',()=>{name.value=value;hide();name.focus();selectTemplate(value);});
+      button.addEventListener('click',()=>{ownerManuallyPicked=true;name.value=value;hide();name.focus();selectTemplate(value);});
       button.addEventListener('keydown',event=>{
         if(event.key==='ArrowDown'){event.preventDefault();(button.nextElementSibling||button).focus();}
         else if(event.key==='ArrowUp'){event.preventDefault();(button.previousElementSibling||name).focus();}
@@ -517,7 +557,7 @@
     if(!window.PaEvidence.periodFor(viewPeriod.value))viewPeriod.value=mount.dataset.documentMonth||window.PaEvidence.period(new Date(),0).month;
     if(selectedName)selectTemplate(selectedName);else{invalidate();if(!publicOrigin)renderPages(blank);fillName();}
   });
-  name.addEventListener('input',()=>{invalidate();fillName();show();if(!localNames.length)localRoster();loadPublicCatalog();loadPersonalReports();});
+  name.addEventListener('input',()=>{ownerManuallyPicked=true;invalidate();fillName();show();if(!localNames.length)localRoster();loadPublicCatalog();loadPersonalReports();});
   name.addEventListener('keydown',event=>{
     if(event.key==='ArrowDown'){show();if(options.firstElementChild){event.preventDefault();options.firstElementChild.focus();}}
     else if(event.key==='Escape')hide();
@@ -527,9 +567,11 @@
     if(event.relatedTarget!==name&&!options.contains(event.relatedTarget))hide();
   });
   addEventListener('hashchange',()=>{
-    if(location.hash==='#pa-online'){localRoster();loadPublicCatalog();loadPersonalReports();if(selectedName)selectTemplate(selectedName);return;}
+    if(location.hash==='#pa-online'){localRoster();loadPublicCatalog();loadPersonalReports();if(selectedName)selectTemplate(selectedName);else void openProfileReport();return;}
+    defaultOwnerGeneration++;ownerManuallyPicked=false;
     defaultPeriod();if(!publicOrigin)renderPages(blank);
     clearPrint();invalidate();name.value='';if(!privateOrigin)localNames=[];fillName();hide();
   });
-  localRoster();loadPublicCatalog();loadPersonalReports();
+  lastPaProfile=paProfileName();
+  localRoster();loadPublicCatalog();loadPersonalReports();void openProfileReport();
 })();

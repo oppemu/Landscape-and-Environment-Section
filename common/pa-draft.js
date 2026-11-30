@@ -54,7 +54,7 @@
     stage.addEventListener('keydown',event=>{const step={ArrowLeft:0,ArrowUp:1,ArrowDown:2,ArrowRight:3,'-':4,'+':5}[event.key];if(step!==undefined){event.preventDefault();update(...steps[step]);}});
     let drag;
     stage.addEventListener('pointerdown',event=>{if(event.button!==0||(event.target!==image&&event.target!==handle))return;event.preventDefault();stage.focus({preventScroll:true});stage.setPointerCapture(event.pointerId);drag={x:event.clientX,y:event.clientY,id:event.pointerId,resize:event.target===handle};});
-    stage.addEventListener('pointermove',event=>{if(drag?.id!==event.pointerId)return;const w=stage.clientWidth,h=stage.clientHeight;const iw=image.getBoundingClientRect().width,ih=image.getBoundingClientRect().height;const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    stage.addEventListener('pointermove',event=>{if(drag?.id!==event.pointerId)return;const {width:w,height:h}=stage.getBoundingClientRect();const iw=image.getBoundingClientRect().width,ih=image.getBoundingClientRect().height;const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
       if(drag.resize){const f=Math.max(1,iw*iw+ih*ih);update(0,0,(dx*iw+dy*ih)/f*state.scale);}
       else update(dx/Math.max(1,w-iw)*100,dy/Math.max(1,h-ih)*100,0);
       drag.x=event.clientX;drag.y=event.clientY;});

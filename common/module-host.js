@@ -16,6 +16,16 @@
     const $ = (id) => document.getElementById(id);
     const modules = HubConfig.modules;
     const desktop = root.matchMedia?.('(min-width: 900px)');
+    const mobileApp = (root.matchMedia?.('(display-mode: standalone)')?.matches ||
+      root.navigator.standalone === true) &&
+      root.matchMedia?.('(any-pointer: coarse)')?.matches &&
+      (/Android|iPhone|iPad|iPod/i.test(root.navigator.userAgent) ||
+        root.navigator.maxTouchPoints > 1 && /Macintosh/i.test(root.navigator.userAgent));
+    const landing = mobileApp ? 'forms' : 'overview';
+    if (mobileApp) {
+      document.body.classList.add('hub-mobile-app');
+      $('nav-home').hidden = true;
+    }
     const bankImport = HubConfig.bankImport || null;
     const bankRoute = bankImport ? bankImport.route : null;
     const frames = () => Array.from($('frames').children);
@@ -43,12 +53,13 @@
     }
     // เลือกหน้าจาก hash ซ่อน iframe อื่นโดยคงแบบร่างจนผู้ใช้ยืนยันรีเซ็ต
     function route() {
-      let id = location.hash.slice(1) || 'overview';
-      if (id === HubConfig.dashboardRoute && desktop?.matches === false) id = 'overview';
+      let id = location.hash.slice(1) || landing;
+      if (id === HubConfig.dashboardRoute && desktop?.matches === false) id = landing;
+      if (mobileApp && id === 'overview') id = landing;
       let selected = modules.find((item) => item[0] === id);
-      if (!selected && !['overview', 'forms', 'report', 'report-landscape', 'settings', 'pa-online', 'pa-work-report', bankRoute].includes(id)) id = 'overview';
+      if (!selected && !['overview', 'forms', 'report', 'report-landscape', 'settings', 'pa-online', 'pa-work-report', bankRoute].includes(id)) id = landing;
       if (selected && id !== 'food' && !getName()) {
-        id = 'overview';
+        id = landing;
         selected = null;
         openProfile();
       }
