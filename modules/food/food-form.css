@@ -50,3 +50,5 @@
  #foodPrepareForm .food-point .food-point-toggle{padding:12px!important;gap:8px;}
  #foodPrepareForm .food-point-panel{padding-inline:12px;}
 }
+
+.food-coworkers{grid-column:1/-1;min-width:0}.food-coworkers p{margin:4px 0;font-size:.875rem}.food-coworkers button{margin:4px 6px 4px 0;padding:6px 12px;background:#e8f3eb;color:#164632;border:1px solid #bfd4c6}.food-coworkers button:focus-visible{outline:2px solid #216640;outline-offset:2px}

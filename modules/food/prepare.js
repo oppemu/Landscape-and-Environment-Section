@@ -24,12 +24,14 @@
    const points=HubFoodModel.points(values());
 
    const payload={date:$('foodDate').value,recorder:$('foodRecorder').value.trim(),locations:points};
+   const coworkers=HubFoodCoworkers.value();
+   if(coworkers.length)payload.coworkers=coworkers;
    controls.forEach(n=>n.disabled=true);this.textContent='กำลังบันทึก…';this.classList.add('is-loading');this.setAttribute('aria-busy','true');
    UnifiedApi.submissionStatus('preparing','กำลังรับข้อมูล');
    payload.photos=await HubFormPhoto.readMany($('foodPhoto').files);
    saving=true;
    await UnifiedApi.save('food',payload); // Promise resolves only after confirmed Sheet receipt. No automatic retry is started here.
-   locations.forEach((_,i)=>['foodWeight','foodBins','foodTime','foodProblem'].forEach(k=>$(k+i).value=''));$('foodPhoto').value='';totals();
+   locations.forEach((_,i)=>['foodWeight','foodBins','foodTime','foodProblem'].forEach(k=>$(k+i).value=''));$('foodPhoto').value='';HubFoodCoworkers.clear();totals();
   }catch(error){uncertain=saving&&['FOOD_BATCH_UNCONFIRMED','OUTCOME_UNCERTAIN','CONFLICT','SERVICE_ERROR','VERIFY_FAILED','VIEW_REFRESH_FAILED','TIMEOUT'].includes(error.code);if(uncertain){const message='ยังยืนยันรายการนี้ไม่ได้ ข้อมูลที่กรอกยังอยู่ กรุณาอย่ากรอกชุดใหม่ ให้ตรวจรายการเดิมกับผู้ดูแลก่อน';$('foodBatchNotice').textContent=message;$('foodBatchNotice').hidden=false;UnifiedApi.submissionStatus('blocked',message);}else UnifiedApi.submissionStatus('blocked',error.message);}
   finally{this.classList.remove('is-loading');this.removeAttribute('aria-busy');if(!uncertain)controls.forEach((n,i)=>n.disabled=prior[i]);this.textContent=uncertain?'รอการตรวจสอบรายการเดิม':'บันทึกข้อมูล';}
  });

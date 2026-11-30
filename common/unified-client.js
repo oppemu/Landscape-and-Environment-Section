@@ -161,6 +161,7 @@
     if(body.action==='treeReportSubmit'&&(result.status!=='success'||result.requestId!==job.requestId||result.id!==job.requestId||!Number.isInteger(result.sourceRow)||result.sourceRow<2))throw error('ยังยืนยันรายงานต้นไม้ไม่ได้','OUTCOME_UNCERTAIN');
     if(body.module==='food'&&body.payload.locations!==undefined){
       const n=Array.isArray(body.payload.locations)?body.payload.locations.length:0;
+      const coworkers=body.payload.coworkers;if(coworkers?.length&&result.coworkerCount!==coworkers.length)throw error('ยังยืนยันรายชื่อผู้ทำงานร่วมในชีตไม่ได้ กรุณาเก็บข้อมูลเดิมไว้','OUTCOME_UNCERTAIN');
       if(![9,10].includes(n)||result.id!==job.requestId||result.batchId!==job.requestId||result.rowCount!==n||!Array.isArray(result.ids)||result.ids.length!==n||result.ids.some(id=>typeof id!=='string'||!id.trim())||new Set(result.ids).size!==n)throw error('ยังยืนยันข้อมูลครบ '+n+' จุดไม่ได้','OUTCOME_UNCERTAIN');
     }
     return result;
