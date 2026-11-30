@@ -68,7 +68,7 @@ function start(){
    const nav=$('a','',label);nav.href=href;if(href==='#tree')nav.className='lh-desktop';quick.append(nav);
  }
  top.append(quick);
- const hero=$('section','lh-hero');hero.setAttribute('aria-label','สไลด์ภาพกิจกรรม');
+ const hero=$('section','lh-hero');hero.setAttribute('aria-label','ภาพงานช่วงนี้');
  const media=$('div','lh-media'), copy=$('div','lh-copy');
  const chip=$('span','lh-tag'), h=$('h2'), desc=$('p'), credit=$('small');
  const read=$('a','lh-read','อ่านเรื่องนี้'), controls=$('div','lh-controls'), counter=$('span','lh-counter'), prev=$('button','','‹'), next=$('button','','›'), play=$('button','','หยุด');
@@ -84,7 +84,7 @@ function start(){
  function show(){
   const r=slides[i];hero.hidden=!r;if(!r)return;
   media.replaceChildren();if(r.key){const node=$('img');node.alt=r.alt||r.title;node.decoding='async';media.append(node);window.LandscapePaFeed.picture(r.key).then(src=>{if(src&&node.isConnected)node.src=src;});}else if(r.image)media.append(img(r,false));
-  chip.textContent=r.tag||'กิจกรรมภูมิทัศน์'; h.textContent=r.title;desc.textContent=r.description;credit.textContent=r.credit;
+  chip.textContent='ภาพงานช่วงนี้'; h.textContent=r.title;desc.textContent=r.description;credit.textContent=r.credit;
   credit.hidden=!r.credit;read.hidden=!r.link;if(r.link)read.href=r.link;else read.removeAttribute('href');
   counter.textContent=String(i+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0');controls.hidden=slides.length<2;
   play.textContent=paused?'เล่น':'หยุด';play.setAttribute('aria-label',paused?'เล่นสไลด์อัตโนมัติ':'หยุดการเปลี่ยนสไลด์อัตโนมัติ');
@@ -92,7 +92,7 @@ function start(){
  function arm(){clearTimeout(timer);if(!paused&&!hover&&!focused&&!document.hidden&&!target.hidden&&!target.querySelector('.op-home')?.classList.contains('op-paused')&&slides.length>1)timer=setTimeout(()=>step(1),6500);}
  function step(n){i=(i+n+slides.length)%slides.length;show();arm();}
  function render(r){
-  const featured=clean(pictures); const articleRows=clean(r); feed=featured.concat(articleRows); const current=slides[i]?.title; slides=featured.filter(x=>x.key); i=Math.max(0,slides.findIndex(x=>x.title===current)); show();arm();
+  const featured=clean(pictures); const articleRows=clean(r); feed=featured.concat(articleRows); const current=slides[i]?.title; slides=featured.filter((x,index,list)=>x.key&&list.findIndex(y=>y.title===x.title)===index).slice(0,5); i=Math.max(0,slides.findIndex(x=>x.title===current)); show();arm();
   grid.replaceChildren();
   if(!feed.length){grid.append($('p','lh-empty','ยังไม่มีข่าวที่เผยแพร่'));return;}
   for(const r of feed.slice(0,6)){
@@ -110,11 +110,11 @@ function start(){
  hero.addEventListener('focusin',()=>{focused=true;arm();});hero.addEventListener('focusout',e=>{focused=hero.contains(e.relatedTarget);arm();});
  let swipe=null;media.addEventListener('touchstart',e=>{swipe=e.changedTouches[0].screenX;},{passive:true});
  media.addEventListener('touchend',e=>{if(swipe!==null&&slides.length>1){const dx=e.changedTouches[0].screenX-swipe;if(Math.abs(dx)>45)step(dx<0?1:-1);}swipe=null;},{passive:true});
- const wake=()=>{arm();if(!document.hidden){update();if(!target.hidden && !document.body.classList.contains('profile-required')) window.LandscapePaFeed.refresh();}};
+ const wake=()=>{arm();if(!document.hidden){update();if(!target.hidden && !document.body.classList.contains('profile-required')) window.LandscapePaFeed?.refresh();}};
  new MutationObserver(wake).observe(target,{attributes:true,attributeFilter:['hidden']});
  target.querySelector('.op-home')?.addEventListener('op:motion',arm);
  document.addEventListener('visibilitychange',wake);window.addEventListener('pageshow',wake);
- window.LandscapePaFeed.subscribe(items=>{pictures=items;render(articles);});
+ window.LandscapePaFeed?.subscribe(items=>{pictures=items;render(articles);});
  render(articles);wake();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
