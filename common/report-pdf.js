@@ -63,7 +63,6 @@
   if(model.waste.some(r=>r.metric?.verifiedSubset))content.push({text:'เศษอาหาร: เฉพาะรายการที่ตรวจได้',fontSize:15,color:'#555555',margin:[0,2,0,3]});
   const wastePos=model.waste.map(r=>r.metric).filter(m=>valid(m)&&m.value>0);if(wastePos.some(m=>m.value/Math.max(...wastePos.map(x=>x.value))<0.025))content.push({text:'แท่งค่าต่ำมีความสูงขั้นต่ำเพื่อให้อ่านง่าย ให้ยึดปริมาณที่ระบุ',fontSize:11,color:'#555555',margin:[0,0,0,4]});
   // หน่วยที่ไม่ใช่กิโลกรัมของธนาคารขยะแสดงแยก ไม่คูณเป็นน้ำหนักเอง
-  content.push(...(model.pendingNotes||[]).map(text=>({text:'ข้อมูลรอตรวจ: '+text,fontSize:15,color:'#555555',margin:[0,2,0,3]})));
   content.push(heading('2. ปริมาณผลิตเทียบจำหน่าย',true),...productChart(model.products),...note(model.products.flatMap(p=>[p.produced,p.sold])),heading('3. รายได้จากการจำหน่ายผลิตภัณฑ์'));
   // รวมรายได้จากโมเดลยอดรวมที่ตรวจแล้ว ไม่รวมซ้ำจากแถวผลิตและแถวจำหน่าย
   const revenueData=root.HubReportAnalytics.revenueView(model);

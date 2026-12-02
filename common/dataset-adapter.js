@@ -293,6 +293,25 @@
     // ปิดบล็อก/โครงสร้างใน ตรวจไฟล์ JSON ที่ผู้ใช้นำเข้าแล้วคัดลอกเฉพาะ schema ที่อนุญาต
     }
     if (data.bankSourceMode === 'bank-direct-v1') safe.bankSourceMode = data.bankSourceMode;
+    // Keep only the aggregate, its period, and the two report categories; never forward raw data.
+    if (object(data.environmentSummary) && object(data.environmentSummary.waste)) {
+      const summary = data.environmentSummary;
+      let scope = null;
+      try { scope = period(summary.period ?? summary.month); } catch (_) {}
+      if (scope) {
+        const waste = {};
+        for (const key of ['orphan', 'hazard']) {
+          const row = summary.waste[key];
+          if (!object(row)) continue;
+          if (row.status === 'ready' && Number.isSafeInteger(row.count) && row.count > 0 &&
+              Number.isFinite(row.kg) && row.kg >= 0 && row.kg <= Number.MAX_SAFE_INTEGER)
+            waste[key] = {status:'ready', kg:row.kg, count:row.count};
+          else if (row.status === 'empty' && row.count === 0 && row.kg === null)
+            waste[key] = {status:'empty', kg:null, count:0};
+        }
+        safe.environmentSummary = {period:scope,waste};
+      }
+    }
     // คืนผล safe จาก ตรวจไฟล์ JSON ที่ผู้ใช้นำเข้าแล้วคัดลอกเฉพาะ schema ที่อนุญาต
     // v2.4.28: เก็บข้อมูลเทศบาลผ่านขอบเขตตรวจ schema เพื่อให้กราฟ/รายงานใช้ข้อมูลเดียวกัน
     // คัดลอกเฉพาะวันที่ สถานะ และค่าน้ำหนัก ไม่ส่งรูปหรือข้อมูลส่วนบุคคลไปยังตัวคำนวณ
@@ -313,9 +332,16 @@
         try {
           if(!object(row))throw Error('รูปแบบข้อมูลไม่ถูกต้อง');
           const date=normalizeDate(row.date);
-          if(!['เข้า','ไม่เข้า'].includes(row.entryStatus))throw Error('สถานะเข้าเก็บไม่ถูกต้อง');
           const numberOrNull=value=>{if(value===null||value===undefined||value==='')return null;if(!['number','string'].includes(typeof value)||!String(value).trim()||!Number.isFinite(Number(value))||Number(value)<0)throw Error('น้ำหนักไม่ถูกต้อง');return Number(value);};
-          return [{date,entryStatus:row.entryStatus,beforeWeight:numberOrNull(row.beforeWeight),afterWeight:numberOrNull(row.afterWeight)}];
+          const entryStatus=String(row.entryStatus??'').trim();
+          const beforeWeight=numberOrNull(row.beforeWeight),afterWeight=numberOrNull(row.afterWeight);
+          // Legacy daily totals are already entered in column F; do not invent a pickup status or count.
+          if(!entryStatus&&beforeWeight===null&&afterWeight===null){
+            const recordedWeight=numberOrNull(row.weight);
+            if(recordedWeight!==null)return [{date,entryStatus:'',beforeWeight,afterWeight,recordedWeight}];
+          }
+          if(!['เข้า','ไม่เข้า'].includes(entryStatus))throw Error('สถานะเข้าเก็บไม่ถูกต้อง');
+          return [{date,entryStatus,beforeWeight,afterWeight}];
         } catch(error) {
           const rowNo=Number.isInteger(row?.row)&&row.row>=2?row.row:index+2;
           safe.municipalIssues.push('ขยะทั่วไป แถว '+rowNo+': '+error.message+' · ยังไม่รวมในยอด');return [];

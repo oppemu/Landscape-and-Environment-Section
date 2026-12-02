@@ -100,23 +100,26 @@
     const reviewed=new Set(rows.filter(r=>r.entryStatus).map(r=>r.date));
     const start=p.type==='year'?p.value+'-01-01':p.type==='month'?p.value+'-01':p.value;
     let unreviewed=0; for(let d=new Date(start+'T00:00:00Z'),i=0;i<366;i++,d.setUTCDate(d.getUTCDate()+1)){const day=d.toISOString().slice(0,10);if(day>today||!matches(day))break;if(!reviewed.has(day))unreviewed++;}
-    const pending=pickups.length-known.length,weight=known.reduce((s,r)=>s+Number(r.afterWeight)-Number(r.beforeWeight),0);
+    const legacy=rows.filter(r=>r.entryStatus===''&&present(r.recordedWeight));
+    const pending=pickups.length-known.length;
+    const weight=known.reduce((s,r)=>s+Number(r.afterWeight)-Number(r.beforeWeight),0)+legacy.reduce((s,r)=>s+Number(r.recordedWeight),0);
     const thai=date=>new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'}).format(new Date(date+'T12:00:00+07:00'));
-    const summary={rounds:pickups.length,days:dates.length,dates,weight:known.length?weight:null,pending,unreviewed,notSeen:new Set(rows.filter(r=>r.entryStatus==='ไม่เข้า').map(r=>r.date)).size};
+    const summary={rounds:pickups.length,days:dates.length,dates,weight:known.length||legacy.length?weight:null,legacyRows:legacy.length,pending,unreviewed,notSeen:new Set(rows.filter(r=>r.entryStatus==='ไม่เข้า').map(r=>r.date)).size};
     summary.lines=[['เข้าเก็บ',summary.rounds+' ครั้ง / '+summary.days+' วัน'],['วันที่เข้าเก็บ',dates.length?dates.map(thai).join(', '):'ไม่มีรายการ'],['ส่วนต่างน้ำหนักรวม (หลัง − ก่อน)',summary.weight===null?'ยังไม่มีข้อมูลน้ำหนัก':summary.weight.toLocaleString('th-TH')+' กก.'],['ยังคำนวณส่วนต่างไม่ได้',pending+' ครั้ง'],['มีเฉพาะน้ำหนักหลัง ยังยืนยันปริมาณขยะไม่ได้',afterOnly.length+' ครั้ง'],['น้ำหนักหลังน้อยกว่าก่อน ต้องตรวจสอบ',anomalies.length+' ครั้ง'],['ไม่เข้าเก็บ',summary.notSeen+' วัน'],['ยังไม่ได้บันทึก',unreviewed+' วัน']];
-    summary.note='ส่วนต่างคำนวณจากน้ำหนักรถหลังเก็บลบน้ำหนักรถก่อนเก็บ เฉพาะรายการที่มีทั้งสองค่า น้ำหนักหลังอย่างเดียวไม่ใช่ปริมาณขยะ และรายการผิดปกติไม่รวมในยอด';return summary;
+    summary.note='ข้อมูลจากชีตขยะทั่วไป: ใช้ส่วนต่างหลังหักก่อนจากรอบที่ชั่งครบ และยอดส่วนต่างที่บันทึกไว้ของรายการย้อนหลัง ไม่ใช้น้ำหนักรถหลังเก็บอย่างเดียว';return summary;
   }
   // Only consume a verified monthly aggregate. Missing backend is not a zero total.
-  function orphanMetric(input, requested) {
+  function environmentMetric(input, requested, key) {
     const period=engine.normalizePeriod(requested), source=input.environmentSummary;
     const metric={value:null,status:'not-loaded',unit:'กก.'};
     if(!source || (source.period ? source.period.type!==period.type || source.period.value!==period.value : period.type!=='month' || source.month!==period.value))return metric;
-    const row=source.waste?.orphan;
+    const row=source.waste?.[key];
     if(row?.status==='ready' && Number.isFinite(row.kg) && row.kg>=0 && Number.isInteger(row.count) && row.count>0)
       return {value:row.kg,status:'ok',unit:'กก.',rows:row.count};
     if(row?.status==='empty' && row.count===0 && row.kg===null)return {...metric,status:'no-records'};
     return metric;
   }
+  function orphanMetric(input, requested) { return environmentMetric(input, requested, 'orphan'); }
   function build(input, period, mappings = {}) { // สร้างข้อมูลกราฟสำหรับวัน เดือน หรือปีที่เลือก
     const aggregate = (p) => engine.aggregate({ ...input, period: p, month: undefined, sourcePeriod: input.period, sourceMonth: input.month }); // รักษาขอบเขตข้อมูลไฟล์ต้นทางทุกครั้ง
     const metrics = aggregate(period).metrics; // รวมตัวชี้วัดจากหกแท็บที่ยืนยันหัวคอลัมน์แล้ว
@@ -130,7 +133,11 @@
       { label: 'ขยะกำพร้า', metric: orphanMetric(input, period) }, // อ่านยอดรวมที่ผ่านการตรวจจากชีทขยะกำพร้า
     ]; // จบรายการขยะ
     const municipal=municipalSummary(input.municipalRecords,period);
-    if(municipal)waste[0].metric={value:municipal.weight,status:municipal.weight===null?'not-loaded':'ok',unit:'กก.',reason:'ส่วนต่างน้ำหนักรถหลังเก็บลบน้ำหนักรถก่อนเก็บ'+(municipal.pending?' · ข้อมูลน้ำหนักยังไม่ครบ '+municipal.pending+' รอบ':'')};
+    if(municipal)waste[0].metric={value:municipal.weight,status:municipal.weight===null?'not-loaded':'ok',unit:'กก.',reason:municipal.note};
+    if(!valid(waste[2].metric)){
+      const summary=environmentMetric(input,period,'hazard');
+      if(summary.status==='ok'||summary.status==='no-records')waste[2].metric=summary;
+    }
     const humus = mappings.humusItemSales === true ? humusSales(input, period) : null; // เปิดการจำแนกเม็ด/ผงเฉพาะเมื่อยืนยัน mapping แล้ว
     const products = [ // แยกแต่ละสินค้าและหน่วย ไม่เปรียบเทียบลิตรกับกิโลกรัมบนสเกลเดียว
       ['humus', 'ฮิวมัส', 'กก.'], // ผลผลิตฮิวมัส ไม่ใช่ปริมาณตรวจคุณภาพ

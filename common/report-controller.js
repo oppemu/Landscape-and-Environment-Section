@@ -219,7 +219,7 @@ function previousMonth(now=new Date()){const parts=new Intl.DateTimeFormat('en-C
       selectPeriod(options.period || incomingPeriod); // ปรับตัวเลือกวัน เดือน หรือปีตามข้อมูลใหม่
       render(); // วาดเอกสารด้วยชุดข้อมูลที่เพิ่งรับ
       $('import-status').textContent = // เตรียมแจ้งสถานะการโหลด
-        options.live ? (data.municipalIssues?.length?'อ่านข้อมูลแล้ว · ขยะทั่วไปมี '+data.municipalIssues.length+' แถวรอตรวจ ดูรายละเอียดในรายงาน':'อ่านข้อมูลล่าสุดจากชีตแล้ว') : 'โหลดชุดข้อมูลจากไฟล์แล้ว · ไม่ใช่ข้อมูลสด'; // บอกว่าโหลดข้อมูลแล้ว แต่ยังไม่ใช่การเชื่อมข้อมูลสด
+        options.live ? 'อ่านข้อมูลล่าสุดจากชีตแล้ว' : 'โหลดชุดข้อมูลจากไฟล์แล้ว · ไม่ใช่ข้อมูลสด'; // บอกว่าโหลดข้อมูลแล้ว แต่ยังไม่ใช่การเชื่อมข้อมูลสด
     } // จบ setData
     function reset() { root.HubReportEdit?.clear('waste'); // ล้างข้อมูลรายงานและข้อมูลหนังสือเมื่อเปลี่ยนผู้กรอก
       entered=false;autoStartAllowed = true; liveReady=false;periodChosen=true; // หลังล้างข้อมูล ให้ผู้ใช้เริ่มอ่านใหม่เอง
@@ -252,7 +252,7 @@ function previousMonth(now=new Date()){const parts=new Intl.DateTimeFormat('en-C
       clearData: () => { liveReady=false; sessionGeneration++; snapshotActive = false; guard.reset(); input = { datasets: {} }; render(); }, // ไม่ให้ข้อมูลเก่าค้างขณะโหลดหรือตัดเชื่อม
       onData: (data, period) => setData(data, { live: true, period }), // เก็บ coverage ทั้งปี แต่รายงานยังอยู่เดือน/วันที่เลือก
       onState: (text, connected) => { // แสดงสถานะตามผลจริง ไม่อ้างว่า preview คือระบบสด
-        $('import-status').textContent = text+(liveReady&&input.municipalIssues?.length?' · มี '+input.municipalIssues.length+' แถวรอตรวจ ดูรายละเอียดในรายงาน':''); // แจ้ง error หรือเวลาที่อ่านจริง
+        $('import-status').textContent = text; // แจ้ง error หรือเวลาที่อ่านจริง
         $('report-refresh').disabled = !connected; // อ่านซ้ำได้เมื่อยังมีสิทธิ์
         liveLoading = text.startsWith('กำลังอ่าน'); $('print').disabled = printing || liveLoading || (simpleMonthly&&!liveReady&&!hasDraft()); // ไม่เปิด PDF ระหว่างข้อมูลกำลังถูกแทนที่
         $('report-disconnect').disabled = !connected && !(directMode && liveLoading); // ยกเลิกการอ่านตรงได้แม้คำขอยังไม่เสร็จ

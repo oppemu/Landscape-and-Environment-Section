@@ -120,8 +120,7 @@
     frame.style.paddingTop = Math.ceil(Math.max(0, bounds.top - top)) + 'px';
   }
   function render(container, model) { // วาดกราฟใหม่ทุกครั้งที่เปลี่ยนข้อมูลหรือช่วงเวลา
-    container.replaceChildren();
-    for(const reason of model.pendingNotes||[])container.append(node('p','ข้อมูลรอตรวจ: '+reason,'analytics-import-note')); // ล้างยอดจากไฟล์หรือช่วงก่อนหน้า
+    container.replaceChildren(); // ล้างกราฟเดิม ข้อความตรวจข้อมูลรายแถวไม่แสดงบนหน้ารายงาน
     const grid = node('div', null, 'analytics-grid'); // เรียงส่วน 1–4 ลงด้านล่างและเว้นหนึ่งบรรทัด
     const waste = node('section', null, 'analytics-panel analytics-waste'); // ส่วนขยะห้าประเภท
     const wasteUnits = units(model.waste.map(r => r.metric), 'กก.');
