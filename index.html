@@ -192,12 +192,9 @@
           <h2 id="bank-import-title">นำเข้า Excel ธนาคารขยะ</h2>
           <p>เลือกไฟล์แล้วนำข้อมูลเข้า Google ชีต</p>
           <button id="bank-direct-open" class="button" type="button">แนบไฟล์ Excel</button>
-          <a id="bank-google-direct" class="button" target="_blank" rel="noopener" hidden>เปิดหน้าแนบ Excel ใน Google โดยตรง</a>
           <input id="bank-excel-file" type="file" accept=".xls,application/vnd.ms-excel" hidden>
           <p class="privacy-note">ไฟล์ .xls ที่ส่งออกจากธนาคารขยะ ขนาดไม่เกิน 1 MB เลือกแล้วระบบจะนำข้อมูลเข้าชีตทันที ไม่เก็บไฟล์ Excel</p>
-          <p>ครั้งแรก: เปิด Google ด้วยบัญชีที่ได้รับอนุญาต เมื่อเชื่อมต่อสำเร็จให้กลับมาหน้านี้ แล้วเลือกไฟล์ Excel</p>
-          <a id="bank-authorize" target="_blank" rel="noopener" hidden>ขั้นที่ 1: เปิด Google และอนุญาตสิทธิ์ครั้งแรก ก่อนเลือกไฟล์</a>
-          <p id="bank-direct-status" role="status">กำลังตรวจการตั้งค่า</p>
+          <p id="bank-direct-status" role="status">ระบบจะใช้ชื่อที่เข้าสู่ระบบอยู่เป็นชื่อผู้นำเข้า</p>
         </section>
 <section id="report-view" hidden>
           <!-- โครงสร้างหน้ารายงานผู้บริหาร -->
@@ -415,7 +412,7 @@
     <script src="common/dataset-adapter.js?v=20261202-waste-db"></script>
     <script src="config/app-config.js?v=pa-ready1"></script>
     <script src="common/navigation-config.js?v=20261130-food-coworkers"></script>
-    <script src="common/durable-outbox.js"></script><script src="common/unified-client.js?v=20261130-food-coworkers"></script>
+    <script src="common/durable-outbox.js"></script><script src="common/unified-client.js?v=20261202-bank-in-app"></script>
     <script src="common/icons.js"></script>
     <script src="config/report-mappings.js"></script> <!-- ตั้งแหล่งข้อมูลเพิ่มเติมที่ยืนยันแล้ว -->
     <script src="common/report-analytics.js?v=20261202-waste-db"></script> <!-- คำนวณข้อมูลกราฟ -->
@@ -430,8 +427,7 @@
 <script src="common/report-controller.js?v=20261202-waste-db"></script>
 <script src="common/report-preview.js"></script>
     <script src="common/bank-import-parser.js"></script>
-    <script src="common/bank-name-handoff.js"></script>
-    <script src="common/bank-direct-open.js"></script>
+    <script src="common/bank-direct-open.js?v=20261202-bank-in-app"></script>
     <script src="common/module-host.js?v=pa-mobile-desktop-preview-20261130"></script><script src="common/pa-api-transport.js?v=1"></script><script src="common/pa-online.js?v=6"></script><script src="common/pa-pagination.js?v=pa-work-details-20261127"></script><script src="common/pa-evidence.js?v=pa-work-details-20261127"></script><script src="common/pa-draft.js?v=pa-mobile-desktop-preview-20261130"></script><script src="common/pa-layout.js?v=pa-signers-date-20261130"></script><script src="common/pa-layout-pdf.js?v=pa-signers-date-20261130"></script><script src="common/pa-work.js?v=pa-report-image-size-20261127"></script>
     <script src="common/profile-controller.js?v=staff-instant-20261122"></script>
 
