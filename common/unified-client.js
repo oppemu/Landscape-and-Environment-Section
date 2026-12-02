@@ -137,7 +137,7 @@
   }
   // ปุ่มวินิจฉัยตรวจการเชื่อมต่อเท่านั้น ไม่จำลองส่งรายการเพื่อทดสอบฐานจริง
   function installDiagnostics(){
-    const anchor=document.getElementById&&document.getElementById('bank-authorize');
+    const anchor=document.getElementById&&document.getElementById('bank-direct-status');
     if(!anchor||document.getElementById('mu-diagnose-connection'))return;
     const button=document.createElement('button');button.id='mu-diagnose-connection';button.type='button';button.className='button';button.textContent='ตรวจการเชื่อมต่อ';button.onclick=()=>diagnoseConnection().catch(()=>{});anchor.after(button);
   }
@@ -216,11 +216,13 @@
     if(!file||! /\.xls$/i.test(file.name)||file.size<512||file.size>1024*1024)throw error('ใช้ไฟล์ .xls ที่ส่งออกจากธนาคารขยะ ขนาดไม่เกิน 1 MB','INVALID_FILE');
     // Excel uses an explicit, canonical-deduplicated RPC, not the form outbox.
     // Existing queued jobs are retained untouched and are never migrated/replayed here.
-    const url=endpoint(),who=await connectionInfo(url),selected=root.HubSelectedProfile&&root.HubSelectedProfile.get();
-    if(!selected||!selected.name||!selected.email)throw error('กรุณาเลือกชื่อผู้กรอกก่อนนำเข้า','REPORTER_REQUIRED');
+    const profile=root.HubSelectedProfile&&root.HubSelectedProfile.get();
+    const selected=profile&&{name:String(profile.name||'').trim(),email:String(profile.email||'').trim(),source:profile.source||'staff'};
+    if(!selected||!selected.name||(selected.source!=='public-name'&&!selected.email))throw error('เข้าสู่ระบบด้วยชื่อของคุณก่อนนำเข้า','REPORTER_REQUIRED');
+    const url=endpoint(),who=await connectionInfo(url);
     const bytes=await readFile(file),requestId='BANKFILE-'+await digest(bytes.base64);
-    // Reuse the in-flight request for an identical file/account. No background retry.
-    const importKey=JSON.stringify(['bank-import',url,who.spreadsheetId,who.email,selected.email,requestId]);
+    // แยกคำขอที่กำลังส่งตามผู้บันทึก โดยไม่เปลี่ยนกติกาตรวจไฟล์ซ้ำของระบบ
+    const importKey=JSON.stringify(['bank-import',url,who.spreadsheetId,who.email,selected.source,selected.name,selected.email,requestId]);
     if(activeSubmissions.has(importKey))return activeSubmissions.get(importKey);
     const work=request({action:'importExcel',file:bytes,requestId,selectedReporter:{name:selected.name,email:selected.email,source:selected.source||'staff'},expectedActor:who.email,expectedSpreadsheetId:who.spreadsheetId},url).finally(()=>activeSubmissions.delete(importKey));
     activeSubmissions.set(importKey,work);
