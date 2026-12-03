@@ -138,33 +138,10 @@
   #dashboard-overview .dashboard-controls :focus-visible { outline-color: #f1df8e; }
 }
 
-/* Brief rolling highlights; bar dimensions, colors and labels never animate with this effect. */
-@media screen and (prefers-reduced-motion: no-preference) {
-  @keyframes dash-eco-sheen {
-    0% { transform:translateX(-165%) skewX(-18deg); opacity:0 }
-    18% { opacity:.36 }
-    75% { opacity:.24 }
-    100% { transform:translateX(165%) skewX(-18deg); opacity:0 }
-  }
-  @keyframes dash-eco-annual-sheen {
-    0%,100% { filter:drop-shadow(2px 2px 2px #122a2160) }
-    48% { filter:brightness(1.14) saturate(1.06) drop-shadow(2px 2px 2px #122a2160) }
-  }
-  #dashboard-overview .dash-column .dash-bar::before {
-    content:"";
-    position:absolute;
-    inset:0;
-    pointer-events:none;
-    background:linear-gradient(105deg,transparent 28%,#fff9 46%,#fff 50%,#fff5 55%,transparent 74%);
-    opacity:0;
-    animation:dash-eco-sheen 1.5s ease-in-out var(--dash-wave-delay,0s) 1 both;
-  }
-  #dashboard-overview .dash-annual-bar rect {
-    animation:dash-eco-annual-sheen 1.5s ease-in-out var(--dash-wave-delay,0s) 1 both;
-  }
-  #dashboard-overview :is(.dash-column,.dash-annual-bar):nth-child(4n+2) { --dash-wave-delay:.18s }
-  #dashboard-overview :is(.dash-column,.dash-annual-bar):nth-child(4n+3) { --dash-wave-delay:.36s }
-  #dashboard-overview :is(.dash-column,.dash-annual-bar):nth-child(4n) { --dash-wave-delay:.54s }
+/* Show the final bar at first paint; do not replay motion for each data response. */
+#dashboard-overview #dashboard-results .dash-column .dash-bar,
+#dashboard-overview #dashboard-results .dash-annual-bar {
+  animation:none;
 }
 @media screen {
   #dashboard-overview .dash-waste-bars .dash-waste-picture {

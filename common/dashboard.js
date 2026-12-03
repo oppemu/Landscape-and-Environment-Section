@@ -79,13 +79,13 @@ function municipalDashboardWeight(row) {
  if(isLegacyMunicipal(row))return row.weight;
  return num(row.beforeWeight)!==null&&num(row.afterWeight)!==null&&Number(row.afterWeight)>=Number(row.beforeWeight)?Number(row.afterWeight)-Number(row.beforeWeight):null;
 }
-function overview(payload,month,selectedBankSummary){
+function overview(payload,month,selectedBankSummary,incomeAt){
  const ds=payload.datasets||{},get=k=>payload.errors&&payload.errors[k]?null:ds[k];
  const waste=[['food','เศษอาหาร','weight'],['fresh','พืชสด','weight'],['general','ขยะทั่วไป',municipalDashboardWeight],['hazard','ขยะอันตราย','weight'],['orphan','ขยะกำพร้า','weight']].map(([key,label,field])=>({key,label,...(key==='food'?sumFoodWeights(get(key),month):sumMetric(key==='general'&&Array.isArray(get(key))?municipalDashboardRows(get(key)):get(key),month,field))}));
  // Optional aggregate endpoint; never consume private contact/photo fields.
  for(const item of waste){const a=payload.extra&&payload.extra.month===month&&payload.extra.waste&&payload.extra.waste[item.key];if(item.key==='food'){if(hasPartialFood(payload)){item.subset=true;item.note='เฉพาะชุดที่ยืนยันได้ · '+item.note;}if(!Array.isArray(get('food'))&&a?.status==='confirmed-subset'&&typeof a.kg==='number'&&Number.isFinite(a.kg)&&a.kg>=0&&Number.isSafeInteger(a.count)&&a.count>0){item.value=a.kg;item.note='เฉพาะชุดเศษอาหารที่ยืนยันแล้ว · '+a.count+' รายการ';item.subset=true;}continue;}if(a&&a.status==='ready'&&num(a.kg)!==null){item.value=Number(a.kg);item.note=String(a.count||0)+' รายการ';}else if(a&&a.status!=='ready'){item.value=null;item.note=a.status==='empty'?'ไม่มีรายการในเดือนนี้':'ยังอ่านข้อมูลไม่ได้';}}
  waste.push({key:'recycle',label:'ขยะรีไซเคิล',...recycleMetric(selectedBankSummary||bankSummary(payload,month))});
- return {waste,...humusMetrics(get,month)};
+ return {waste,...humusMetrics(get,month,incomeAt)};
 }
 
 /* Smooth contiguous monthly points only. Bezier controls stay between endpoints,
@@ -129,8 +129,44 @@ function humusProductionYears(rows,selected){
  results.forEach(series=>{series.values=index.get(series.year).map(item=>item.count&&item.valid?Math.round(item.sum*100)/100:null);});
  return results;
 }
-function humusMetrics(get,month){
- const sales=get('sale');const income=sumMetric(sales,month,r=>{let list=r.items;try{if(typeof list==='string')list=JSON.parse(list);}catch(_){return null;}if(!Array.isArray(list))return null;let amount=0;for(const i of list){if(i.name!=='ฮิวมัส')continue;const n=num(i.subtotal);if(n===null)return null;amount+=n;}return amount;});
+function saleHasData(row){
+ // Legacy sale tab has a timestamp-only row; it is not a sale. Keep any row
+ // with sale data so a real transaction missing a date still fails validation.
+ if(!row||typeof row!=='object')return true;
+ const present=v=>v!==null&&v!==undefined&&String(v).trim()!=='';
+ return ['id','requestId','date','buyerName','buyerType','bagSize','totalWeight','price'].some(key=>present(row[key]))||
+  (Array.isArray(row.items)?row.items.length>0:present(row.items)&&String(row.items).trim()!=='[]');
+}
+// Build all monthly totals in one pass so the 12-month chart never rescans sales.
+function saleIncomeIndex(source){
+ const unavailable={value:null,note:'ยังอ่านข้อมูลไม่ได้'};
+ if(!Array.isArray(source))return ()=>unavailable;
+ const months=new Map();let undated=0;
+ for(const row of source){
+  if(!row||!saleHasData(row)||testRow(row))continue;
+  if(!validDate(row.date)){undated++;continue;}
+  const key=row.date.slice(0,7), acc=months.get(key)||{count:0,total:0,invalid:false};months.set(key,acc);
+  acc.count++;
+  let list=row.items;
+  try{if(typeof list==='string')list=JSON.parse(list);}catch(_){list=null;}
+  if(!Array.isArray(list)){acc.invalid=true;continue;}
+  for(const item of list){
+   if(!item||typeof item.name!=='string'){acc.invalid=true;continue;}
+   if(item.name!=='ฮิวมัส')continue;
+   const n=num(item.subtotal);if(n===null){acc.invalid=true;continue;}
+   acc.total+=n;
+  }
+ }
+ const warning=undated?' · มีรายการขายไม่ระบุวันที่ '+undated+' รายการ':'';
+ return month=>{
+  const acc=months.get(month);
+  if(!acc)return {value:null,note:'ไม่มีรายการในเดือนนี้'+warning,subset:!!undated};
+  if(acc.invalid)return {value:null,note:'ยอดขายในเดือนนี้ไม่ครบ ต้องตรวจข้อมูลต้นทาง'+warning,subset:!!undated};
+  return {value:Math.round(acc.total*100)/100,note:acc.count+' รายการ'+warning,subset:!!undated};
+ };
+}
+function humusMetrics(get,month,incomeAt=saleIncomeIndex(get('sale'))){
+ const income=incomeAt(month);
  const quality=selectRows(get('humusquality'),month);
  // ผู้ใช้ยืนยันแหล่งปริมาณผลิต: ตรวจคุณภาพฮิวมัส คอลัมน์ L (API: volume), กิโลกรัม
  const production=sumMetric(get('humusquality'),month,'volume');
@@ -157,15 +193,15 @@ function inspectBank(payload,year){
  const state=bankState(ds['bank-import'],ds.imports,year,adapter,engine);
  if(state.status==='error')throw Error('ชุดนำเข้ายังตรวจสอบไม่ผ่าน');return state;
 }
-function bankEntry(state,month){
+function bankEntry(state,month,includeRows=true){
  const entry=state.months.get(month);if(!entry||entry.status!=='committed')return {available:false,note:'ยังไม่มีชุดนำเข้าที่ครบในเดือนนี้',rows:[]};
- return {available:true,rows:[...entry.rows.values()].map(row=>({...row})),units:{...entry.quantityByUnit},purchase:entry.purchaseSatang/100,sale:entry.saleSatang/100,profit:entry.profitSatang/100,quantityKg:Object.prototype.hasOwnProperty.call(entry.quantityByUnit,'กิโลกรัม')?entry.quantityByUnit['กิโลกรัม']/100:null};
+ return {available:true,rows:includeRows?[...entry.rows.values()].map(row=>({...row})):[],units:{...entry.quantityByUnit},purchase:entry.purchaseSatang/100,sale:entry.saleSatang/100,profit:entry.profitSatang/100,quantityKg:Object.prototype.hasOwnProperty.call(entry.quantityByUnit,'กิโลกรัม')?entry.quantityByUnit['กิโลกรัม']/100:null};
 }
 function bankSummary(payload,month){try{return bankEntry(inspectBank(payload,month.slice(0,4)),month);}catch(e){return {available:false,note:e.message,rows:[]};}}
 function recycleMetric(bank){if(!bank.available)return {value:null,note:'น้ำหนักรับซื้อจากธนาคารขยะ: '+bank.note};const kg=bank.units&&bank.units['กิโลกรัม'];if(!Number.isSafeInteger(kg)||kg<0)return {value:null,note:'ไม่มีน้ำหนักหน่วยกิโลกรัมที่ยืนยัน ไม่แปลงจำนวนลัง'};return {value:kg/100,note:'น้ำหนักรับซื้อธนาคารขยะเดือนเดียวกัน · ไม่รวมจำนวนลังและไม่บวกซ้ำกับยอดขาย'};}
-function bankYear(payload,year){
+function bankYear(payload,year,includeRows=true){
  let state,note;try{state=inspectBank(payload,String(year));}catch(e){note=e.message;}
- const rows=Array.from({length:12},(_,i)=>{const month=String(year)+'-'+String(i+1).padStart(2,'0');return {month,...(state?bankEntry(state,month):{available:false,note,rows:[]})};});
+ const rows=Array.from({length:12},(_,i)=>{const month=String(year)+'-'+String(i+1).padStart(2,'0');return {month,...(state?bankEntry(state,month,includeRows):{available:false,note,rows:[]})};});
  return {rows,...bankPeak(rows)};
 }
 function bankPeak(rows){const valid=rows.filter(x=>x.available&&Number.isFinite(x.profit));if(!valid.length)return {highest:null,bestMonths:[],coverage:0};const highest=Math.max(...valid.map(x=>x.profit));return {highest,bestMonths:valid.filter(x=>x.profit===highest).map(x=>x.month),coverage:valid.length};}
@@ -213,11 +249,12 @@ const numberFormat=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}),fmt=
  }
  function wasteBarHeight(value,max){return Number.isFinite(value)&&value>0?100*Math.sqrt(value/max):0;}
  function render(payload,month){
- const annual=bankYear(payload,month.slice(0,4)),b=annual.rows[+month.slice(5)-1];
- const model=overview(payload,month,b);results.replaceChildren();const waste=section('ปริมาณขยะที่บันทึกได้ เดือน '+monthNames[Number(month.slice(5,7))-1]),chart=node('div','dash-panel');chart.append(node('h4','dash-panel-title','เปรียบเทียบปริมาณขยะแต่ละประเภท'));const graphFrame=node('div','dash-graph-frame');graphFrame.append(node('span','dash-y-title','น้ำหนัก (กก.)'));
+ const annual=bankYear(payload,month.slice(0,4),false),b=annual.rows[+month.slice(5)-1];
+ const incomeAt=saleIncomeIndex(payload.errors?.sale?null:payload.datasets.sale);
+ const model=overview(payload,month,b,incomeAt);results.replaceChildren();const waste=section('ปริมาณขยะที่บันทึกได้ เดือน '+monthNames[Number(month.slice(5,7))-1]),chart=node('div','dash-panel');chart.append(node('h4','dash-panel-title','เปรียบเทียบปริมาณขยะแต่ละประเภท'));const graphFrame=node('div','dash-graph-frame');graphFrame.append(node('span','dash-y-title','น้ำหนัก (กก.)'));
  const wasteCards=[],wasteColumns=[];function selectWaste(key){selectedWaste=selectedWaste===key?null:key;wasteCards.forEach((c,i)=>{const chosen=model.waste[i].key===selectedWaste;c.setAttribute('aria-pressed',String(chosen));c.dataset.selected=String(chosen);wasteColumns[i].dataset.selected=String(chosen);const target=wasteColumns[i].querySelector('.dash-bar');if(target.hasAttribute('aria-pressed'))target.setAttribute('aria-pressed',String(chosen));});}const graph=node('div','dash-bars dash-waste-bars'),max=Math.max(0,...model.waste.map(x=>Number.isFinite(x.value)?x.value:0));model.waste.forEach((x,i)=>{const col=node('div','dash-column');col.dataset.color=String(i);col.dataset.selected=String(x.key===selectedWaste);col.id='dashboard-bar-'+x.key;wasteColumns.push(col);col.append(node('strong','dash-bar-label',x.value===null?'—':fmt(x.value)));const track=node('div','dash-bar-space'),bar=node('div','dash-bar');bar.style.height=wasteBarHeight(x.value,max)+'%';if(x.value>0){bar.style.minHeight='4px';bar.tabIndex=0;bar.setAttribute('role','button');bar.setAttribute('aria-label',x.label+': '+fmt(x.value)+' kg');bar.setAttribute('aria-pressed',String(x.key===selectedWaste));bar.addEventListener('click',()=>selectWaste(x.key));bindBarKeys(bar,()=>selectWaste(x.key));}track.append(bar);col.append(track,node('span','dash-category',x.label));graph.append(col);});graphFrame.append(graph);chart.append(graphFrame,node('p','dash-note','ความสูงของแท่งใช้สเกลรากที่สองเพื่อให้เห็นค่าน้อยได้ชัดขึ้น โดยค่าที่มากกว่า 0 จะแสดงสูงอย่างน้อย 4 พิกเซล ตัวเลขเหนือแท่งคือน้ำหนักจริง (กก.)'));const stats=node('div','dash-stats dash-five');model.waste.forEach((x,i)=>{const c=card(x.label,x,'กก.',['food','fresh','general','hazard','orphan','bank'][i]);c.dataset.color=String(i);c.dataset.selected=String(x.key===selectedWaste);c.setAttribute('role','button');c.setAttribute('tabindex','0');c.setAttribute('aria-pressed',String(x.key===selectedWaste));c.setAttribute('aria-controls','dashboard-bar-'+x.key);c.setAttribute('aria-label',x.label+' '+(x.value===null?'ยังไม่มีข้อมูลยืนยัน':fmt(x.value)+' กิโลกรัม')+(x.subset?' · เฉพาะชุดที่ยืนยันแล้ว':'')+' · เน้นแท่งกราฟ กดซ้ำเพื่อยกเลิก');c.addEventListener('click',()=>selectWaste(x.key));c.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();c.dataset.pressing='true';if(!event.repeat)selectWaste(x.key);}});c.addEventListener('keyup',()=>{c.dataset.pressing='false';});c.addEventListener('blur',()=>{c.dataset.pressing='false';});wasteCards.push(c);stats.append(c);});waste.append(stats,chart);
  const humus=section('การผลิตฮิวมัสและรายได้จากการขาย เดือน '+monthNames[Number(month.slice(5,7))-1]),hs=node('div','dash-stats dash-humus-kpis'),humusBox=node('div','dash-section-box'),trend=node('div','dash-panel dash-trend');trend.id='dashboard-humus-trend';
- const getHumus=k=>payload.errors?.[k]?null:payload.datasets[k],humusHistory=new Map([[month,model]]);
+ const getHumus=k=>payload.errors?.[k]?null:payload.datasets[k];
  const humusSpecs=[['production','ปริมาณผลิต','กก.','production'],['income','รายได้จากการขาย','บาท','sale']];const humusCards=humusSpecs.map(([key,label,unit,ico])=>{const c=card(label,model[key],unit,ico);c.setAttribute('role','button');c.setAttribute('tabindex','0');c.setAttribute('aria-controls','dashboard-humus-trend');c.setAttribute('aria-label',label+' · แสดงกราฟ กดซ้ำยกเลิก');const choose=()=>{selectedHumus=selectedHumus===key?null:key;drawHumus();};c.addEventListener('click',choose);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();c.dataset.pressing='true';if(!e.repeat)choose();}});c.addEventListener('keyup',()=>{c.dataset.pressing='false';});c.addEventListener('blur',()=>{c.dataset.pressing='false';});hs.append(c);return c;});humusBox.append(hs,trend);humus.append(humusBox);
 
  function drawProductionYears(){
@@ -261,14 +298,14 @@ const numberFormat=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}),fmt=
   monthNames.forEach((label,i)=>{const row=node('tr'),th=node('th','',label);th.setAttribute('scope','row');row.append(th,...series.map(s=>node('td','',Number.isFinite(s.values[i])?fmt(s.values[i]):'—')));tbody.append(row);});
   detail.append(summary,table);trend.append(detail);
  }
- function drawHumus(){const spec=humusSpecs.find(x=>x[0]===selectedHumus)||humusSpecs[0],mode=spec[0];humusCards.forEach((c,i)=>{const chosen=humusSpecs[i][0]===mode;c.setAttribute('aria-pressed',String(chosen));c.dataset.selected=String(chosen);});trend.replaceChildren();if(mode==='production'){drawProductionYears();return;}const months=rollingMonths(month);trend.append(node('h4','dash-panel-title',spec[1]+'ย้อนหลัง 1 ปี · '+chartYearRange(months)));const vals=months.map(m=>{if(!humusHistory.has(m))humusHistory.set(m,humusMetrics(getHumus,m));return humusHistory.get(m)[mode];}),top=Math.max(1,...vals.map(x=>x.value||0)),tr=node('div','dash-bars dash-trend-bars');months.forEach((m,i)=>{const col=node('div','dash-column'),space=node('div','dash-bar-space'),bar=node('div','dash-bar');col.dataset.selected=String(selectedHumus!==null);bar.style.height=(vals[i].value===null?0:vals[i].value/top*100)+'%';if(vals[i].value>0){bar.tabIndex=0;bar.setAttribute('role','img');bar.setAttribute('aria-label',chartMonthNames[+m.slice(5)-1]+': '+fmt(vals[i].value)+' '+spec[2]);bindBarKeys(bar);bar.append(mode==='income'?humusIncomeCoin():icon(spec[3]));}space.append(bar);col.append(node('strong','dash-bar-label',vals[i].value===null?'—':fmt(vals[i].value)),space,node('span','dash-category',chartMonthNames[+m.slice(5)-1]));tr.append(col);});if(vals.some(x=>x.value!==null)){const scroll=node('div','dash-trend-scroll');scroll.append(tr);trend.append(scroll);}else trend.append(node('p','dash-empty-chart','ยังไม่มีข้อมูลที่ยืนยันในช่วงนี้'));trend.append(node('p','dash-note','หน่วย: '+spec[2]+(mode==='quality'?' · จำนวนรายการตรวจ ไม่ใช่ผลผ่าน/ไม่ผ่าน':'')+' · — คือไม่มีข้อมูลยืนยัน'));}
+ function drawHumus(){const spec=humusSpecs.find(x=>x[0]===selectedHumus)||humusSpecs[0],mode=spec[0];humusCards.forEach((c,i)=>{const chosen=humusSpecs[i][0]===mode;c.setAttribute('aria-pressed',String(chosen));c.dataset.selected=String(chosen);});trend.replaceChildren();if(mode==='production'){drawProductionYears();return;}const months=rollingMonths(month);trend.append(node('h4','dash-panel-title',spec[1]+'ย้อนหลัง 1 ปี · '+chartYearRange(months)));const vals=months.map(incomeAt),top=Math.max(1,...vals.map(x=>x.value||0)),tr=node('div','dash-bars dash-trend-bars');months.forEach((m,i)=>{const col=node('div','dash-column'),space=node('div','dash-bar-space'),bar=node('div','dash-bar');col.dataset.selected=String(selectedHumus!==null);bar.style.height=(vals[i].value===null?0:vals[i].value/top*100)+'%';if(vals[i].value>0){bar.tabIndex=0;bar.setAttribute('role','img');bar.setAttribute('aria-label',chartMonthNames[+m.slice(5)-1]+': '+fmt(vals[i].value)+' '+spec[2]);bindBarKeys(bar);bar.append(mode==='income'?humusIncomeCoin():icon(spec[3]));}space.append(bar);col.append(node('strong','dash-bar-label',vals[i].value===null?'—':fmt(vals[i].value)),space,node('span','dash-category',chartMonthNames[+m.slice(5)-1]));tr.append(col);});if(vals.some(x=>x.value!==null)){const scroll=node('div','dash-trend-scroll');scroll.append(tr);trend.append(scroll);}else trend.append(node('p','dash-empty-chart','ยังไม่มีข้อมูลที่ยืนยันในช่วงนี้'));trend.append(node('p','dash-note','หน่วย: '+spec[2]+(mode==='quality'?' · จำนวนรายการตรวจ ไม่ใช่ผลผ่าน/ไม่ผ่าน':'')+' · — คือไม่มีข้อมูลยืนยัน'));}
  drawHumus();
  const bank=section('รายงานผลธนาคารขยะรีไซเคิล เดือน '+monthNames[Number(month.slice(5,7))-1]),bs=node('div','dash-stats');const quantities=b.available?Object.entries(b.units).map(([unit,n])=>fmt(n/100)+' '+unit).join(' / '):'—';const qc=card('เงินที่ใช้รับซื้อทั้งหมด',{value:b.available?b.purchase:null,note:b.available?'เงินรับซื้อจริงของเดือนที่เลือก':b.note},'บาท','money');bs.append(qc,card('ยอดขาย',{value:b.available?b.sale:null,note:b.available?'ยอดเดือนที่ยืนยันแล้ว':b.note},'บาท','sale'),card('กำไร',{value:b.available?b.profit:null,note:b.available?'ยอดขาย − เงินรับซื้อ':b.note},'บาท','money'));const bankCards=Array.from(bs.children);const bankKeys=['purchase','sale','profit'];bankCards.forEach((c,i)=>{c.setAttribute('role','button');c.setAttribute('tabindex','0');c.setAttribute('aria-controls','dashboard-bank-year-graph');c.setAttribute('aria-label',['เงินที่ใช้รับซื้อทั้งหมด','ยอดขาย','กำไร'][i]+' · แสดงกราฟ กดซ้ำยกเลิก');const choose=()=>{selectedBank=selectedBank===bankKeys[i]?null:bankKeys[i];drawAnnual(selectedBank||'sale');};c.addEventListener('click',choose);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();c.dataset.pressing='true';if(!e.repeat)choose();}});c.addEventListener('keyup',()=>{c.dataset.pressing='false';});c.addEventListener('blur',()=>{c.dataset.pressing='false';});});const bankBox=node('div','dash-section-box');bankBox.append(bs);bank.append(bankBox);
  const annualPanel=node('div','dash-bank-year'),annualHeader=node('div','dash-bank-year-heading');annualHeader.append(node('h4','','ธนาคารขยะรายเดือน ปี '+(+month.slice(0,4)+543)));const switches=node('div','dash-bank-switch');const graphArea=node('div','dash-bank-year-graph');graphArea.id='dashboard-bank-year-graph';const saleButton=node('button','','ยอดขายรวม'),profitButton=node('button','','กำไร');[saleButton,profitButton].forEach(x=>{x.type='button';switches.append(x);});annualHeader.append(switches);annualPanel.append(annualHeader,graphArea);
  function drawAnnual(mode){bankChartMode=mode;bankCards.forEach((c,i)=>{c.setAttribute('aria-pressed',String(bankKeys[i]===selectedBank));c.dataset.selected=String(bankKeys[i]===selectedBank);});graphArea.replaceChildren();graphArea.dataset.selected=String(selectedBank!==null);const unit=mode==='quantityKg'?'กิโลกรัม':'บาท',label=mode==='purchase'?'เงินที่ใช้รับซื้อทั้งหมด':mode==='quantityKg'?'ปริมาณรับซื้อ':mode==='sale'?'ยอดขายรวม':'กำไร';graphArea.append(node('p','dash-note',label+' · หน่วย: '+unit+(mode==='quantityKg'?' (ไม่รวมจำนวนลัง)':'')));saleButton.setAttribute('aria-pressed',String(mode==='sale'));profitButton.setAttribute('aria-pressed',String(mode==='profit'));const values=annual.rows.map(x=>x.available&&Number.isFinite(x[mode])?x[mode]:null),finite=values.filter(x=>Number.isFinite(x)),low=Math.min(0,...finite),high=Math.max(1,...finite),span=high-low;const svg=d.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 1000 365');svg.setAttribute('role','group');svg.setAttribute('aria-label',label+'รายเดือน หน่วย'+unit);const svgNode=(tag,attrs,text)=>{const e=d.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,String(v)));if(text!==undefined)e.textContent=text;svg.append(e);return e;};const annualPalettes={loss:['#c98c77','#9f5949','#6f392e'],profit:['#91ba6e','#4b803b','#2d5529'],sale:['#99bd8a','#588b61','#2d593e']};const defs=svgNode('defs',{});Object.entries(annualPalettes).forEach(([key,colors])=>{const gradient=svgNode('linearGradient',{id:'dash-annual-gradient-'+key,x1:'0%',y1:'0%',x2:'100%',y2:'60%'});colors.forEach((color,index)=>{gradient.append(svgNode('stop',{offset:['0%','36%','100%'][index],'stop-color':color}));});defs.append(gradient);});const y=v=>305-(v-low)/span*265;for(let tick=0;tick<=4;tick++){const v=low+span*tick/4;svgNode('line',{x1:85,x2:985,y1:y(v),y2:y(v),stroke:'#dfe8e1'});svgNode('text',{x:76,y:y(v)+4,'text-anchor':'end',fill:'#67786c','font-size':12},fmt(v));}svgNode('line',{x1:85,x2:985,y1:y(0),y2:y(0),stroke:'#a5b7a9'});const short=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];values.forEach((v,i)=>{const x=93+i*74.5;svgNode('text',{x:x+26,y:337,'text-anchor':'middle',fill:'#26392b','font-size':14},short[i]);if(v===null){svgNode('text',{x:x+26,y:297,'text-anchor':'middle',fill:'#819087','font-size':18},'—');return;}const yy=Math.min(y(v),y(0)),height=Math.max(1,Math.abs(y(v)-y(0)));const group=svgNode('g',{'class':'dash-annual-bar'+(v<0?' is-negative':'')});const rect=svgNode('rect',{x:x+5,y:yy,width:43,height,rx:4,fill:'url(#dash-annual-gradient-'+(v<0?'loss':mode==='profit'?'profit':'sale')+')',stroke:v<0?'#d7a48d':'#a9ce99','stroke-width':0.8});const title=d.createElementNS('http://www.w3.org/2000/svg','title');title.textContent=monthNames[i]+': '+fmt(v)+' '+unit;rect.append(title);group.append(rect);if(v!==0){group.setAttribute('tabindex','0');group.setAttribute('role','img');group.setAttribute('aria-label',title.textContent);bindBarKeys(group);}svgNode('text',{x:x+26,y:v<0?y(v)+16:Math.max(16,y(v)-7),'text-anchor':'middle',fill:'#29432f','font-size':11},fmt(v));});graphArea.append(svg);}
  saleButton.addEventListener('click',()=>{selectedBank='sale';drawAnnual('sale');});profitButton.addEventListener('click',()=>{selectedBank='profit';drawAnnual('profit');});drawAnnual(bankChartMode);
  const best=annual.bestMonths.map(m=>monthNames[+m.slice(5)-1]).join(', ');annualPanel.append(node('p','dash-bank-peak',annual.highest===null?'ยังไม่มีเดือนที่ยืนยันกำไรได้':(annual.highest<0?'ผลกำไรสูงสุดยังติดลบ: ':'เดือนที่กำไรสูงสุด: ')+best+' · '+fmt(annual.highest)+' บาท'+(annual.coverage<12?' (เทียบเฉพาะ '+annual.coverage+' เดือนที่มีข้อมูลยืนยัน)':'')),node('p','dash-note','— หมายถึงไม่มีข้อมูลยืนยัน ไม่ใช่ศูนย์'));bankBox.append(annualPanel);
- const tree=section('แมพต้นไม้');tree.append(node('p','dash-note',''));const notes=node('details','dash-data-notes');notes.append(node('summary','','สถานะข้อมูล'));[...model.waste.map(x=>x.label+': '+x.note),'ปริมาณผลิต: '+model.production.note,'ผลตรวจคุณภาพ: '+model.quality.note,b.available?'ธนาคารขยะ: ยอดรายเดือนที่ตรวจสอบแล้ว':'ธนาคารขยะ: '+b.note].forEach(t=>notes.append(node('p','',t)));results.append(notes);
+ const tree=section('แมพต้นไม้');tree.append(node('p','dash-note',''));const notes=node('details','dash-data-notes');notes.append(node('summary','','สถานะข้อมูล'));[...model.waste.map(x=>x.label+': '+x.note),'ปริมาณผลิต: '+model.production.note,'รายได้จากการขาย: '+model.income.note,'ผลตรวจคุณภาพ: '+model.quality.note,b.available?'ธนาคารขยะ: ยอดรายเดือนที่ตรวจสอบแล้ว':'ธนาคารขยะ: '+b.note].forEach(t=>notes.append(node('p','',t)));results.append(notes);
  }
  function period(month){const e=d.getElementById('dashboard-period');e.textContent=monthNames[+month.slice(5)-1]+' '+(+month.slice(0,4)+543);}
  async function load(force=false){
@@ -281,6 +318,7 @@ const numberFormat=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}),fmt=
   if(force===true)reads.clear();
   const epoch=++generation;started=true;period(month);
   const report={action:'reportData'},municipal={action:'municipalRead'},extra=extraKey(month);
+  const fastModules=['sale','humusquality','fresh'];
   const hasGeneral=v=>Array.isArray(v?.datasets?.general)&&!v.errors?.general;
   let reportRead;
   // The live combined report supplies the same municipal rows as municipalRead.
@@ -288,6 +326,14 @@ const numberFormat=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}),fmt=
   const readReport=()=>reportRead??=reads.read(report,body=>root.UnifiedApi.request(body,endpoint).then(v=>{if(!v||!v.datasets||typeof v.datasets!=='object'||Array.isArray(v.datasets))throw Error('รายงาน');return v;}));
   const sources=[
    {key:'report',body:report,read:readReport},
+   // Do not make sales, production, or fresh waste wait for the complete report.
+   // These are the same existing read-only tab projections used by reportData.
+   ...fastModules.filter(k=>!Array.isArray(reads.peek(report)?.datasets?.[k])).map(key=>{
+    const body={action:'listRecords',module:key};
+    return {key,body,read:()=>reads.read(body,query=>root.UnifiedApi.request(query,endpoint).then(v=>{
+     if(!Array.isArray(v?.records))throw Error('ข้อมูลไม่ครบ');return v;
+    }))};
+   }),
    ...(!hasGeneral(reads.peek(report))?[{key:'municipal',body:municipal,read:()=>readReport().catch(()=>null).then(v=>{
     if(hasGeneral(v)||!inScope())return undefined;
     return reads.read(municipal,body=>root.UnifiedApi.request(body,endpoint).then(v=>{if(!Array.isArray(v?.records))throw Error('ขยะทั่วไป');return v;}));
@@ -306,16 +352,24 @@ const numberFormat=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}),fmt=
    if(old!==undefined)latest[source.key]=old;
    if(fresh===undefined){pending.push(source);if(old!==undefined)preview.add(source.key);}
   }
-  let remaining=pending.length,scheduled=false;
+  let remaining=pending.length,scheduled=false,painted;
   const inScope=()=>{try{return epoch===generation&&root.UnifiedApi.endpoint()===endpoint&&JSON.stringify(root.HubSelectedProfile?.get())===JSON.stringify(selected);}catch(_){return false;}};
   function paint(){
    if(!inScope())return;
    const payload={datasets:{...latest.report?.datasets},errors:{...latest.report?.errors},warnings:{...latest.report?.warnings},extra:latest.extra};
    if(!hasGeneral(latest.report)&&latest.municipal){payload.datasets.general=latest.municipal.records;delete payload.errors.general;}
-   render(payload,month);
+   for(const key of fastModules){
+    if((!Array.isArray(payload.datasets[key])||payload.errors[key])&&Array.isArray(latest[key]?.records)){
+     payload.datasets[key]=latest[key].records;delete payload.errors[key];
+    }
+   }
+   const revision=[...Object.values(payload.datasets),payload.extra,latest.report?.errors,latest.report?.warnings];
+   if(!painted||painted.length!==revision.length||revision.some((value,i)=>value!==painted[i])){
+    render(payload,month);painted=revision;
+   }
    button.disabled=remaining>0;
    if(remaining>0)button.classList.add('is-loading');else button.classList.remove('is-loading');
-   const incomplete=failed.size||Object.keys(payload.errors).length||hasPartialFood(payload)||['hazard','orphan'].some(k=>latest.extra?.waste[k]?.status==='error');
+   const incomplete=[...failed].some(key=>!fastModules.includes(key)||!Array.isArray(payload.datasets[key]))||Object.keys(payload.errors).length||hasPartialFood(payload)||['hazard','orphan'].some(k=>latest.extra?.waste[k]?.status==='error');
    status.textContent=remaining>0?(preview.size?'แสดงข้อมูลที่โหลดไว้ · กำลังอัปเดต':Object.keys(latest).length?'แสดงข้อมูลที่อ่านได้แล้ว · กำลังโหลดส่วนที่เหลือ':'กำลังอ่านข้อมูล'):
     (incomplete?'อ่านได้บางส่วน · ช่อง — ยังไม่มีข้อมูลที่ยืนยัน':'แสดงข้อมูล · กดรีเฟรชเพื่ออ่านใหม่');
   }
@@ -332,5 +386,5 @@ const numberFormat=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}),fmt=
  api.reset=()=>{reads.clear();generation++;started=false;selectedWaste=null;selectedHumus=null;selectedBank=null;bankChartMode='sale';picker.value=currentMonth();if(monthSelect&&yearSelect){monthSelect.value=picker.value.slice(5);yearSelect.value=picker.value.slice(0,4);}render({datasets:{}},picker.value);period(picker.value);button.disabled=false;button.classList.remove('is-loading');status.textContent='พร้อมอ่านข้อมูล';};
  api.activate=()=>{let profile=false;try{profile=!!root.HubSelectedProfile?.get();}catch(_){}if(!started&&profile)return load();};picker.addEventListener('change',load);button.addEventListener('click',()=>load(true));root.addEventListener('mu:data-changed',()=>{reads.clear();started=false;generation++;button.disabled=false;button.classList.remove('is-loading');render({datasets:{}},picker.value);status.textContent='ข้อมูลเปลี่ยนแล้ว กรุณารีเฟรชเพื่ออ่านล่าสุด';});render({datasets:{}},picker.value);period(picker.value);api.activate();
 }
-const api={rollingMonths,humusProductionYears,smoothMonthlyPath,recycleMetric,bankYear,bankPeak,overview,bankSummary,sumMetric,selectRows,num,categories,summarize,mount,validDate,thaiDate,safePhoto,photoList,summaryText,defaultRange,rangeOf,metrics};if(typeof module==='object'&&module.exports)module.exports=api;else root.HubDashboard=api;
+const api={saleIncomeIndex,rollingMonths,humusProductionYears,smoothMonthlyPath,recycleMetric,bankYear,bankPeak,overview,bankSummary,sumMetric,selectRows,num,categories,summarize,mount,validDate,thaiDate,safePhoto,photoList,summaryText,defaultRange,rangeOf,metrics};if(typeof module==='object'&&module.exports)module.exports=api;else root.HubDashboard=api;
 })(typeof window==='object'?window:globalThis);
