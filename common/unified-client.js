@@ -62,16 +62,16 @@
     } else job.resolve(m.response.result);
   });
   // ฟอร์มย่อยใช้ช่องส่งของ parent เดียวกัน; timeout คือยังไม่ทราบผล ไม่ใช่หลักฐานว่าชีตไม่ได้รับ
-  function request(req, expectedEndpoint) {
+  function request(req, expectedEndpoint, waitMs=45000) {
     // Embedded form modules share the trusted parent transport, not a separate backend.
     if (root.parent !== root) {
-      try { if (root.parent.location.origin === location.origin && root.parent.UnifiedApi) return root.parent.UnifiedApi.request(req,expectedEndpoint); } catch (_) {}
+      try { if (root.parent.location.origin === location.origin && root.parent.UnifiedApi) return root.parent.UnifiedApi.request(req,expectedEndpoint,waitMs); } catch (_) {}
     }
     if(req.action==='inventoryCommand'&&!req.selectedReporter){const selected=root.HubSelectedProfile&&root.HubSelectedProfile.get();if(!selected)return Promise.reject(error('กรุณาเลือกชื่อผู้กรอกก่อนส่งข้อมูล','REPORTER_REQUIRED'));req={...req,selectedReporter:{name:selected.name,email:selected.email,source:selected.source||'staff'}};}
     return getReady().then(() => new Promise((resolve, reject) => {
       if(expectedEndpoint && (endpoint()!==expectedEndpoint || transportEndpoint!==expectedEndpoint)){reject(error('ลิงก์เปลี่ยนระหว่างตรวจบัญชี ยังไม่ได้ส่งข้อมูล กรุณาตรวจลิงก์เดิม','CONFIG_CHANGED'));return;}
       const id = uid();
-      const timer = setTimeout(() => { pending.delete(id); reject(error('ยังยืนยันผลไม่ได้ กรุณาลองส่งรายการเดิมอีกครั้ง ระบบจะตรวจไม่ให้บันทึกซ้ำ', 'OUTCOME_UNCERTAIN')); }, 45000);
+      const timer = setTimeout(() => { pending.delete(id); reject(error('ยังยืนยันผลไม่ได้ กรุณาลองส่งรายการเดิมอีกครั้ง ระบบจะตรวจไม่ให้บันทึกซ้ำ', 'OUTCOME_UNCERTAIN')); }, waitMs);
       pending.set(id, {resolve, reject, timer});
       peer.postMessage({type:'mu:request', channel, id, request:req}, peerOrigin);
     }));
@@ -219,12 +219,14 @@
     const profile=root.HubSelectedProfile&&root.HubSelectedProfile.get();
     const selected=profile&&{name:String(profile.name||'').trim(),email:String(profile.email||'').trim(),source:profile.source||'staff'};
     if(!selected||!selected.name||(selected.source!=='public-name'&&!selected.email))throw error('เข้าสู่ระบบด้วยชื่อของคุณก่อนนำเข้า','REPORTER_REQUIRED');
-    const url=endpoint(),who=await connectionInfo(url);
-    const bytes=await readFile(file),requestId='BANKFILE-'+await digest(bytes.base64);
+    const url=endpoint();
+    const [who,bytes]=await Promise.all([connectionInfo(url),readFile(file)]);
+    const requestId='BANKFILE-'+await digest(bytes.base64),current=root.HubSelectedProfile?.get();
+    if(!current||String(current.name||'').trim()!==selected.name||String(current.email||'').trim()!==selected.email||(current.source||'staff')!==selected.source)throw error('ชื่อผู้บันทึกเปลี่ยนระหว่างเตรียมไฟล์ กรุณาเลือกไฟล์ใหม่','REPORTER_CHANGED');
     // แยกคำขอที่กำลังส่งตามผู้บันทึก โดยไม่เปลี่ยนกติกาตรวจไฟล์ซ้ำของระบบ
     const importKey=JSON.stringify(['bank-import',url,who.spreadsheetId,who.email,selected.source,selected.name,selected.email,requestId]);
     if(activeSubmissions.has(importKey))return activeSubmissions.get(importKey);
-    const work=request({action:'importExcel',file:bytes,requestId,selectedReporter:{name:selected.name,email:selected.email,source:selected.source||'staff'},expectedActor:who.email,expectedSpreadsheetId:who.spreadsheetId},url).finally(()=>activeSubmissions.delete(importKey));
+    const work=request({action:'importExcel',file:bytes,requestId,selectedReporter:{name:selected.name,email:selected.email,source:selected.source||'staff'},expectedActor:who.email,expectedSpreadsheetId:who.spreadsheetId},url,90000).finally(()=>activeSubmissions.delete(importKey));
     activeSubmissions.set(importKey,work);
     return work;
   }

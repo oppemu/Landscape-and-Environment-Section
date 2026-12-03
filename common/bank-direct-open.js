@@ -40,16 +40,16 @@ function setup(){
   try{
    if(!/\.xls$/i.test(file.name)||file.size<512||file.size>1024*1024)throw Error('ใช้ไฟล์ .xls ที่ส่งออกจากธนาคารขยะ ขนาดไม่เกิน 1 MB');
    if(!root.WasteBankParser)throw Error('โหลดตัวอ่าน Excel ไม่สำเร็จ กรุณารีเฟรชหน้า');
-   root.WasteBankParser.parseWasteBankReport(await file.arrayBuffer());
+   const parsed=root.WasteBankParser.parseWasteBankReport(await file.arrayBuffer());
    const current=profile();
    if(!current||current.name!==selected.name||current.email!==selected.email||current.source!==selected.source)throw Error('ชื่อโปรไฟล์เปลี่ยนแล้ว กรุณาเลือกไฟล์ใหม่');
-   say('กำลังนำเข้าข้อมูล…');
+   say('กำลังบันทึกลงชีทและรอยืนยันผล…');
    const result=await root.UnifiedApi.importExcel(file);
-   if(!result||!result.id||result.storage!=='sheet-only'||!Number.isInteger(result.rowCount)||result.rowCount<1)throw Error('ยังยืนยันผลนำเข้าไม่ได้ กรุณาลองไฟล์เดิมอีกครั้ง ระบบตรวจรายการซ้ำให้');
+   if(!result||!result.id||result.storage!=='sheet-only'||result.spreadsheetId!==root.HubConfig?.api?.spreadsheetId||result.month!==parsed.period?.month||!Array.isArray(parsed.rows)||result.rowCount!==parsed.rows.length||result.rowCount<1)throw Error('ยังยืนยันผลนำเข้าไม่ได้ กรุณาลองไฟล์เดิมอีกครั้ง ระบบตรวจรายการซ้ำให้');
    say((result.restored?'นำเข้ารายการที่ลบกลับแล้ว':(result.duplicate?'ไฟล์นี้นำเข้าแล้ว ไม่บันทึกซ้ำ':'นำเข้าสำเร็จ'))+' · '+result.rowCount+' รายการ · เดือน '+result.month+(result.duplicate?' · คงเวลานำเข้าเดิม':result.restored?' · เติมเฉพาะรายการที่หาย โดยคงเวลานำเข้าเดิม':' · ข้อมูลเข้าชีทแล้ว')+bankImportTimeText(result));
 
    root.dispatchEvent(new Event('mu:data-changed'));
-  }catch(e){say(e.message||'นำเข้าไม่สำเร็จ');}
+  }catch(e){say(e.code==='OUTCOME_UNCERTAIN'?'ยังไม่ได้รับผลยืนยันจากชีท ให้ลองแนบไฟล์เดิมอีกครั้ง ระบบจะตรวจไม่ให้บันทึกซ้ำ':e.message||'นำเข้าไม่สำเร็จ');}
   finally{busy=false;button.disabled=false;input.disabled=false;input.value='';}
  });
 }
