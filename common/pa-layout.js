@@ -245,8 +245,12 @@
         }
         entries.set(item.name,{pages,reporting:item.reporting,paperForm});
       }
-      personalReports=entries;if(location.hash==='#pa-online'&&document.activeElement===name)show();
-    }).catch(()=>{personalRetryAfter=Date.now()+10000;}).finally(()=>{personalPending=null;});
+      personalReports=entries;
+      if(location.hash==='#pa-online'){
+        if(selectedName&&entries.has(selectedName)&&mount.dataset.templateAvailable!=='true')void selectTemplate(selectedName);
+        else if(document.activeElement===name)show();
+      }
+    }).catch(()=>{personalRetryAfter=Date.now()+10000;}).finally(()=>{personalPending=null;if(location.hash==='#pa-online'&&selectedName&&mount.dataset.templateAvailable!=='true')setAvailability(false,'พบชื่อแล้ว แต่ยังไม่มีเอกสาร PA ที่บัญชีนี้ดาวน์โหลดได้');});
   }
   if(!publicOrigin)renderPages(blank);
   else setAvailability(false,'พิมพ์ชื่อและเลือกต้นแบบ PA ที่พบ');
@@ -316,7 +320,7 @@
         return;
       }
       const pages=publicCatalog?.get(value);
-      if(!pages){setAvailability(false,'ยังไม่มีต้นแบบ PA สาธารณะที่ยืนยันสำหรับชื่อนี้');return;}
+      if(!pages){setAvailability(false,personalPending?'พบชื่อแล้ว กำลังตรวจเอกสาร PA…':'พบชื่อแล้ว แต่ยังไม่มีเอกสาร PA ที่บัญชีนี้ดาวน์โหลดได้');return;}
 
       renderPages(pages,{name:value,pages,_renderPeriod:selectedPeriod});setDocumentName(value);
       setTemplateOnly('แบบเปล่าสาธารณะ ไม่รวมผลการประเมินหรือหลักฐาน');
@@ -514,18 +518,26 @@
   }
   function hide(){options.replaceChildren();options.hidden=true;name.setAttribute('aria-expanded','false');}
   function fillName(){const value=normal(name.value);if(identity)identity.textContent='ชื่อผู้รับการประเมิน: '+(value||'____________________');}
+  const paNameText=value=>normal(value).normalize('NFC').toLocaleLowerCase('th');
   function show(){
     hide();
-    const query=normal(name.value).toLocaleLowerCase('th');
+    const query=paNameText(name.value);
     const directory=window.HubStaffDirectory;
     if(!query)return;
     const profile=window.HubSelectedProfile?.get?.()?.name;
     const entries=new Map();
-    if(publicOrigin){for(const value of publicCatalog?.keys()||[])entries.set(value,'public');for(const value of personalReports?.keys()||[])entries.set(value,'personal');}
+    if(publicOrigin){
+      // The homepage already publishes these display names. Reuse them for search;
+      // the existing template and PDF authorization rules are intentionally unchanged.
+      for(const value of window.HubPublicHomepageNames||[])if(safeName(value)&&!/[<>]/u.test(value))entries.set(normal(value),'directory');
+      for(const value of publicCatalog?.keys()||[])entries.set(normal(value),'public');
+      for(const value of personalReports?.keys()||[])entries.set(normal(value),'personal');
+    }
     else if(safeName(profile))entries.set(normal(profile),'profile');
     if(!publicOrigin&&Array.isArray(directory))for(const p of directory)if(safeName(p?.name))entries.set(normal(p.name),'directory');
     for(const value of localNames)entries.set(value,'local');
-    const names=[...entries.keys()].filter(n=>n.toLocaleLowerCase('th').includes(query)).slice(0,12);
+    const tokens=query.split(/\s+/u);
+    const names=[...entries.keys()].filter(n=>tokens.every(token=>paNameText(n).includes(token)));
     for(const value of names){
       const button=node('button',{type:'button'},value+(entries.get(value)==='profile'?' (ชื่อที่ใช้ในแอป)':''));
       button.addEventListener('click',()=>{ownerManuallyPicked=true;name.value=value;hide();name.focus();selectTemplate(value);});
@@ -537,7 +549,7 @@
       options.append(button);
     }
     if(publicOrigin&&!names.length&&!publicCatalog&&status){status.hidden=false;status.textContent=catalogFailed?'ยังไม่มีรายการต้นแบบ PA สาธารณะให้ค้นหา':'กำลังตรวจรายการต้นแบบ PA สาธารณะ';}
-    if(publicOrigin&&publicCatalog&&!names.length&&!selectedName)setAvailability(false,personalPending?'กำลังค้นหาแบบรายงาน PA…':'ไม่พบเอกสาร PA ตรงกับชื่อที่พิมพ์');
+    if(publicOrigin&&publicCatalog&&!names.length&&!selectedName)setAvailability(false,personalPending?'กำลังค้นหารายชื่อ…':'ไม่พบชื่อที่ตรงกับคำค้น');
     if(names.length){options.hidden=false;name.setAttribute('aria-expanded','true');}
   }
   function localRoster(){
