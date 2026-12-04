@@ -158,100 +158,12 @@
           :'ยังเปิดรายการหัวข้อ PA สำหรับชื่อนี้ไม่ได้ จึงยังส่งรายงานไม่ได้');
     }
   }
-  const MAX_INPUT=25000000, MAX_PHOTOS=1, SAFE_PART=850000;
-  const failPhoto=code=>Object.assign(Error(code),{photoCode:code});
-  function readPhoto(blob,asUrl){
-    return new Promise((resolve,reject)=>{
-      const reader=new FileReader(), finish=(fn,value)=>{
-        clearTimeout(timer);reader.onload=reader.onerror=reader.onabort=null;fn(value);
-      };
-      const timer=setTimeout(()=>{finish(reject,failPhoto('read'));try{reader.abort();}catch(_){}},12000);
-      reader.onerror=reader.onabort=()=>finish(reject,failPhoto('read'));
-      reader.onload=()=>finish(resolve,reader.result);
-      try{if(asUrl)reader.readAsDataURL(blob);else reader.readAsArrayBuffer(blob);}
-      catch(_){finish(reject,failPhoto('read'));}
-    });
-  }
-  async function encodeAccepted(blob,mimeType){
-    const result=await readPhoto(blob,true);
-    const match=typeof result==='string'&&/^data:[^,]*;base64,([A-Za-z0-9+/]+={0,2})$/.exec(result);
-    const data=match&&match[1];
-    if(!data||data.length>1133336||
-      (mimeType==='image/png'?!data.startsWith('iVBORw0KGgo'):!data.startsWith('/9j/')))throw failPhoto('read');
-    return {mimeType,data};
-  }
-  async function detectPhoto(file){
-    const bytes=new Uint8Array(await readPhoto(file.slice(0,64),false));
-    if([137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))return 'image/png';
-    if(bytes[0]===255&&bytes[1]===216&&bytes[2]===255)return 'image/jpeg';
-    const ascii=i=>String.fromCharCode(...bytes.subarray(i,i+4));
-    const brands=['heic','heix','hevc','hevx','heim','heis','hevm','hevs','mif1','msf1'];
-    if(ascii(4)==='ftyp'&&Array.from({length:Math.floor((bytes.length-8)/4)},(_,i)=>8+4*i)
-      .some(i=>i!==12&&brands.includes(ascii(i))))return 'image/heic';
-    throw failPhoto('type');
-  }
-  async function openPhoto(file,type){
-    const payload=file.type===type?file:new Blob([file],{type});
-    const url=URL.createObjectURL(payload), image=new Image();
-    try{
-      await new Promise((resolve,reject)=>{
-        const finish=(fn)=>{clearTimeout(timer);image.onload=image.onerror=null;fn();};
-        const failure=()=>reject(failPhoto(type==='image/heic'?'heic':'read'));
-        const timer=setTimeout(()=>finish(failure),12000);
-        image.onload=()=>finish(resolve);image.onerror=()=>finish(failure);
-        image.src=url;
-      });
-      return {image,dispose:()=>URL.revokeObjectURL(url)};
-    }catch(error){URL.revokeObjectURL(url);throw error;}
-  }
-  function canvasJpeg(canvas,quality){
-    return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(failPhoto('read')),10000);
-      try{
-        canvas.toBlob(blob=>{
-          clearTimeout(timer);
-          if(!blob||blob.type!=='image/jpeg')reject(failPhoto('read'));else resolve(blob);
-        },'image/jpeg',quality);
-      }catch(_){clearTimeout(timer);reject(failPhoto('read'));}
-    });
-  }
-  async function resizePhoto(file,type,forReport=false){
-    const decoded=await openPhoto(file,type), canvas=document.createElement('canvas');
-    try{
-      const {image}=decoded,w=image.naturalWidth,h=image.naturalHeight;
-      if(!w||!h||w*h>65000000)throw failPhoto('dimensions');
-      const context=canvas.getContext('2d',{alpha:false});
-      if(!context)throw failPhoto('read');
-      const steps=forReport?[[1440,.81],[1280,.77],[1120,.74],[960,.71]]:[[1800,.82],[1440,.76],[1120,.72],[880,.66],[640,.60]];
-      for(const [edge,quality] of steps){
-        const scale=Math.min(1,edge/Math.max(w,h));
-        canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
-        context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
-        context.drawImage(image,0,0,canvas.width,canvas.height);
-        const output=await canvasJpeg(canvas,quality);
-        if(output.size<=(forReport?240000:SAFE_PART))return await encodeAccepted(output,'image/jpeg');
-      }
-      throw failPhoto('dimensions');
-    }finally{canvas.width=1;canvas.height=1;decoded.dispose();}
-  }
-  async function encodePhoto(file){
-    const type=await detectPhoto(file);
-    if(file.type&&file.type!==type&&!(type==='image/heic'&&/^image\/hei[cf](?:-sequence)?$/.test(file.type)))throw failPhoto('type');
-    if(type==='image/heic'||file.size>SAFE_PART)return resizePhoto(file,type);
-    return encodeAccepted(file,type);
-  }
+  const MAX_INPUT=25000000, MAX_PHOTOS=1;
   async function encodePhotos(files){
     const out=[];
-    // Only one decoded camera image in memory at a time on mobile.
     for(const file of files){
-      const original=await encodePhoto(file);
-      if(original.data.length>360000){
-        try{
-          const variant=await resizePhoto(file,await detectPhoto(file),true);
-          if(variant.data.length<original.data.length*.79)original.reportVariant=variant;
-        }catch(_){/* Keep the original if a smaller, readable copy cannot be made. */}
-      }
-      out.push(original);
+      const photo=await window.HubFormPhoto.read(file,{types:['image/jpeg','image/png','image/heic'],maxInput:MAX_INPUT});
+      out.push({mimeType:photo.mimeType,data:photo.base64});
     }
     return out;
   }

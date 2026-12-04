@@ -134,20 +134,7 @@ let pending=false;
 const choose=name=>form.querySelector('[name="'+name+'"]:checked')?.value||'';
 const val=id=>$('#'+id).value.trim();
 function report(state,message){result.dataset.state=state;result.textContent=message;result.hidden=false;result.focus();}
-async function photo(file,api){
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>10*1024*1024)throw Error('แนบ JPG, PNG หรือ WEBP ไม่เกิน 10 MB ต่อรูป');
-  if(file.size<=250*1024)return HubFormPhoto.validate(await api.readFile(file));
-  const bitmap=await createImageBitmap(file);
-  try {
-    const scale=Math.min(1,1250/Math.max(bitmap.width,bitmap.height));
-    const canvas=document.createElement('canvas');
-    canvas.width=Math.max(1,Math.round(bitmap.width*scale)); canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-    const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.72));
-    if(!blob||blob.size>1024*1024)throw Error('ย่อรูปไม่สำเร็จ กรุณาเลือกรูปที่เล็กลง');
-    return HubFormPhoto.validate(await api.readFile(new File([blob],'evidence.jpg',{type:'image/jpeg'})));
-  }finally{bitmap.close();}
-}
+function photo(file){return HubFormPhoto.read(file,{maxInput:10*1024*1024});}
 form.addEventListener('submit',async event=>{
   event.preventDefault();if(pending)return;pending=true;
   const controls=[...form.querySelectorAll('input,select,button,textarea')];const states=controls.map(x=>x.disabled);
@@ -167,7 +154,7 @@ form.addEventListener('submit',async event=>{
       const files=[...$('#photo'+n).files];
       if(files.length>5){revealOnly(all[n-1]);throw Error('รายการที่ '+n+' แนบได้ไม่เกิน 5 รูป');}
       const photos=[];
-      for(const file of files){const ready=await photo(file,api);total+=ready.base64.length;if(total>6000000)throw Error('รูปทั้งหมดมีขนาดรวมมากเกินไป ลองลดจำนวนรูป');photos.push({mimeType:ready.mimeType,base64:ready.base64});}
+      for(const file of files){const ready=await photo(file);total+=ready.base64.length;if(total>6000000)throw Error('รูปทั้งหมดมีขนาดรวมมากเกินไป ลองลดจำนวนรูป');photos.push({mimeType:ready.mimeType,base64:ready.base64});}
       payload.activities.push({task,place:val('place'+n),photos});
     }
     const data=await api.landscapeDaily(payload);

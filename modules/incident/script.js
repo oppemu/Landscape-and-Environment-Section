@@ -92,7 +92,7 @@
       );
 
       UnifiedApi.submissionStatus('preparing','กำลังส่งข้อมูล');
-      data.photos=await Promise.all(photos.map(item=>HubFormPhoto.read(item.file)));
+      data.photos=await HubFormPhoto.readMany(photos.map(item=>item.file));
       saving=true;
       const result=await UnifiedApi.save('incident',data);
       // ป๊อปอัปยืนยันเป็นหน้าที่ของตัวเชื่อมกลาง ไม่แสดงซ้ำ

@@ -301,16 +301,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // จัดการไฟล์รูปภาพ
         const fileInput = document.getElementById('plantImage');
         if (fileInput && fileInput.files.length > 0) {
-            const file = fileInput.files[0];
-            payload.append('imageName', file.name);
-            payload.append('mimeType', file.type);
-            
-            const base64 = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result.split(',')[1]);
-                reader.onerror = error => reject(error);
-                reader.readAsDataURL(file);
-            });
+            const photo = await HubFormPhoto.read(fileInput.files[0]);
+            payload.append('imageName', photo.name);
+            payload.append('mimeType', photo.mimeType);
+            const base64 = photo.base64;
             payload.append('imageBase64', base64);
         }
 

@@ -116,7 +116,7 @@
               <textarea id="pa-work-description" rows="4" maxlength="1500" required></textarea>
               <label for="pa-work-photos">รูปประกอบการปฏิบัติงาน (1 รูป)</label>
               <input id="pa-work-photos" type="file" accept="image/jpeg,image/png" aria-describedby="pa-work-photo-hint" required>
-              <small id="pa-work-photo-hint">รูปเกิน 5 MB จะบีบอัตโนมัติ ระบบอาจย่อรูปที่เล็กกว่านี้ด้วยเพื่อให้ส่งได้เร็วขึ้น</small>
+              <small id="pa-work-photo-hint">แนบ 1 รูป ไม่เกิน 25 MB ระบบย่อรูปก่อนส่ง</small>
               <fieldset id="pa-work-collaborators" class="pa-work-collaborators">
                 <legend>ผู้ร่วมปฏิบัติงาน (เลือกได้หลายคน)</legend>
                 <p>ติ๊กเฉพาะคนที่ทำงานด้วย รายงานจะเข้า PA ของคนที่เลือกด้วย ถ้าทำคนเดียวไม่ต้องติ๊ก</p>
@@ -412,7 +412,7 @@
     <script src="common/dataset-adapter.js?v=20261202-waste-db"></script>
     <script src="config/app-config.js?v=pa-ready1"></script>
     <script src="common/navigation-config.js?v=20261130-food-coworkers"></script>
-    <script src="common/durable-outbox.js"></script><script src="common/unified-client.js?v=20261203-bank-confirm"></script>
+    <script src="common/form-photo.js?v=20261203-photo-55kb"></script><script src="common/durable-outbox.js"></script><script src="common/unified-client.js?v=20261203-bank-confirm"></script>
     <script src="common/icons.js"></script>
     <script src="config/report-mappings.js"></script> <!-- ตั้งแหล่งข้อมูลเพิ่มเติมที่ยืนยันแล้ว -->
     <script src="common/report-analytics.js?v=20261202-waste-db"></script> <!-- คำนวณข้อมูลกราฟ -->
@@ -428,7 +428,7 @@
 <script src="common/report-preview.js"></script>
     <script src="common/bank-import-parser.js"></script>
     <script src="common/bank-direct-open.js?v=20261203-bank-confirm"></script>
-    <script src="common/module-host.js?v=pa-mobile-desktop-preview-20261130"></script><script src="common/pa-api-transport.js?v=1"></script><script src="common/pa-online.js?v=6"></script><script src="common/pa-pagination.js?v=pa-work-details-20261127"></script><script src="common/pa-evidence.js?v=pa-work-details-20261127"></script><script src="common/pa-draft.js?v=pa-mobile-desktop-preview-20261130"></script><script src="common/pa-layout.js?v=pa-nir-inline-20261204"></script><script src="common/pa-layout-pdf.js?v=pa-signers-date-20261130"></script><script src="common/pa-work.js?v=pa-report-image-size-20261127"></script>
+    <script src="common/module-host.js?v=pa-mobile-desktop-preview-20261130"></script><script src="common/pa-api-transport.js?v=1"></script><script src="common/pa-online.js?v=6"></script><script src="common/pa-pagination.js?v=pa-work-details-20261127"></script><script src="common/pa-evidence.js?v=pa-work-details-20261127"></script><script src="common/pa-draft.js?v=pa-mobile-desktop-preview-20261130"></script><script src="common/pa-layout.js?v=pa-nir-inline-20261204"></script><script src="common/pa-layout-pdf.js?v=pa-signers-date-20261130"></script><script src="common/pa-work.js?v=20261203-photo-55kb"></script>
     <script src="common/profile-controller.js?v=staff-instant-20261122"></script>
 
     <script src="modules/contractor-landscape/work-options.js"></script>

@@ -303,10 +303,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const items=Array.from(document.querySelectorAll('.dynamic-amount')).map(el=>({type:el.dataset.item,amount:Number(el.value),unit:el.closest('.form-group').querySelector('.dynamic-unit').value,weightKg:Number(el.closest('.form-group').querySelector('.dynamic-weight').value)}));
         const file=document.getElementById('hazardousImage').files[0];
         if(!file)throw Error('กรุณาแนบรูปภาพ');
-        if(!['image/jpeg','image/png'].includes(file.type)||file.size<1||file.size>5*1024*1024)throw Error('ใช้รูป JPG/PNG ไม่เกิน 5 MB');
-        const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});
+        const photo=await HubFormPhoto.read(file,{types:['image/jpeg','image/png']});
         requestId=requestId||crypto.randomUUID();
-        const payload={requestId,date:dateInput.value,buildingName:document.getElementById('buildingName').value.trim(),contactName:document.getElementById('contactName').value.trim(),phone:document.getElementById('phone').value.trim(),totalWeight:updateTotalWeight(),items,image:{base64,mimeType:file.type}};
+        const payload={requestId,date:dateInput.value,buildingName:document.getElementById('buildingName').value.trim(),contactName:document.getElementById('contactName').value.trim(),phone:document.getElementById('phone').value.trim(),totalWeight:updateTotalWeight(),items,image:{base64:photo.base64,mimeType:photo.mimeType}};
         await HazardConnection.submit(payload);
       } catch(err){alert(err.message||'ส่งไม่สำเร็จ กรุณาลองใหม่ ข้อมูลในฟอร์มยังอยู่');return;}
       finally{btn.disabled=false;btn.textContent='ส่งข้อมูล';}
