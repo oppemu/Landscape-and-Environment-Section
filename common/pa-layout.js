@@ -465,46 +465,111 @@
     if(cover&&!cover.closest('.pa-nir-first-page'))cover.after(node('div',{class:'pa-paper-template-notice'},complete?'แบบ PA พร้อมรูปประกอบงาน ไม่รวมผลประเมิน':'คำเตือน: รูปหลักฐานเดือนนี้แสดงไม่ครบ • ไม่รวมผลประเมิน'));
     if(download){download.disabled=true;download.hidden=true;}
   }
+  // Verified report previews stay in this tab only. Never persist PA photos or
+  // details to a public file, service worker, or browser storage.
+  const paMonths=new Map(), monthTtl=300000, monthByteLimit=32000000;
+  let monthBytes=0, monthSession=0, warm=null, warmTimer;
+  function forgetMonth(key){
+    const data=paMonths.get(key); if(data){monthBytes-=data.size;paMonths.delete(key);}
+  }
+  function clearMonths(){
+    monthSession++;clearTimeout(warmTimer);warm=null;monthBytes=0;paMonths.clear();
+  }
+  function readyMonth(key){
+    const data=paMonths.get(key);
+    if(!data)return null;
+    if(Date.now()>=data.expires){forgetMonth(key);return null;}
+    paMonths.delete(key);paMonths.set(key,data);return data;
+  }
+  function rememberMonth(key,data,month){
+    if(!data.complete)return;
+    let size=0;
+    for(const refs of data.decoded.values())for(const ref of refs)size+=ref.src.length+2*(ref.caption?.length||0);
+    if(size>monthByteLimit)return;
+    forgetMonth(key);
+    for(const [k,v] of paMonths)if(Date.now()>=v.expires)forgetMonth(k);
+    while(paMonths.size>=6||monthBytes+size>monthByteLimit)forgetMonth(paMonths.keys().next().value);
+    const fresh=month===window.PaEvidence.period(new Date(),0).month;
+    const expires=Date.now()+(fresh||!data.count?45000:monthTtl);
+    paMonths.set(key,{...data,size,expires});monthBytes+=size;
+  }
+  async function decodeMonth(result){
+    if(!result.count)return {decoded:new Map(), count:0, complete:result.complete};
+    const images=[...result.photos.values()].flat(), ready=new Set();
+    let decodeTimer;
+    await Promise.race([Promise.allSettled(images.map(async ref=>{
+      const image=new Image();
+      image.src=ref.src;await image.decode();
+      if(!image.naturalWidth||!image.naturalHeight||image.naturalWidth*image.naturalHeight>20000000)throw Error('PA photo dimensions');
+      ready.add(ref);
+    })),new Promise(resolve=>{decodeTimer=setTimeout(resolve,7000);})]);
+    clearTimeout(decodeTimer);
+    const decoded=new Map();
+    for(const [where,refs] of result.photos){const keep=refs.filter(ref=>ready.has(ref));if(keep.length)decoded.set(where,keep);}
+    return {decoded,count:result.count,complete:result.complete&&ready.size===images.length};
+  }
+  const cacheKey=(endpoint,value,month)=>JSON.stringify([endpoint,paProfileName(),value,month]);
+  function warmAdjacent(api,endpoint,value,pages,month,current,session){
+    // One adjacent request at a time, in a visible report already opened by
+    // the user. Never fetch a year's photos or warm multiple people's reports.
+    clearTimeout(warmTimer);
+    if(warm)return;
+    const [y,m]=month.split('-').map(Number), today=window.PaEvidence.period(new Date(),0).month;
+    const candidates=[1,-1].map(i=>new Date(Date.UTC(y,m-1+i,1)).toISOString().slice(0,7))
+      .filter(s=>s<=today&&window.PaEvidence.periodFor(s));
+    const next=candidates.find(s=>!readyMonth(cacheKey(endpoint,value,s)));
+    if(!next)return;
+    warmTimer=setTimeout(()=>{
+      if(!current()||warm||document.hidden)return;
+      const key=cacheKey(endpoint,value,next);
+      const isActive=()=>monthSession===session&&!document.hidden&&location.hash==='#pa-online'&&selectedName===value&&
+        (reportPeriod().month===month||reportPeriod().month===next)&&api.endpoint()===endpoint;
+      const work=requestEvidence(api,key+'|warm:'+session,value,next,endpoint,pages,isActive)
+        .then(decodeMonth).then(result=>{if(isActive())rememberMonth(key,result,next);return result;});
+      const job={key,work};warm=job;
+      work.catch(()=>{}).finally(()=>{if(warm===job)warm=null;});
+    },450);
+  }
   async function loadSelectedPhotoMedia(value,pages,selectedPeriod,turn,paperForm=null){
     if(!publicOrigin||location.hash!=='#pa-online'||!pages||selectedName!==value||epoch!==turn)return;
     const api=window.UnifiedApi;
     if(typeof api?.request!=='function'||typeof api.endpoint!=='function'){setTemplateOnly('ยังเปิดรูปไม่ได้ แบบเปล่ายังใช้งานได้');return;}
-    const endpoint=api.endpoint(), month=selectedPeriod.month, key=JSON.stringify([endpoint,value,month]);
+    const endpoint=api.endpoint(), month=selectedPeriod.month, key=cacheKey(endpoint,value,month), session=monthSession;
     const current=()=>epoch===turn&&location.hash==='#pa-online'&&selectedName===value&&reportPeriod().month===month&&api.endpoint()===endpoint;
     const data={name:value,pages,_renderPeriod:selectedPeriod,paperForm};
-    setAvailability(false,'กำลังตรวจสิทธิ์บัญชีมหิดลและโหลดรูป…');
     const blank=message=>setTemplateOnly(message);
-    try{
-      const result=await requestEvidence(api,key+'|'+turn,value,month,endpoint,pages,current);
-      if(!current())return;
+    function showMonth(result){
       if(!result.count){
         if(result.complete)blank('เดือนที่เลือกยังไม่มีรายงานที่แนบรูป');
         else setAvailability(false,'ยังโหลดรูปไม่ครบ กรุณาเลือกชื่อหรือเดือนอีกครั้งก่อนบันทึก PDF');
         return;
       }
-      const images=[...result.photos.values()].flat(), ready=new Set();
-      let decodeTimer;
-      await Promise.race([Promise.allSettled(images.map(async ref=>{
-        const image=new Image();
-        image.src=ref.src;await image.decode();
-        if(!image.naturalWidth||!image.naturalHeight||image.naturalWidth*image.naturalHeight>20000000)throw Error('PA photo dimensions');
-        ready.add(ref);
-      })),new Promise(resolve=>{decodeTimer=setTimeout(resolve,7000);})]);
-      clearTimeout(decodeTimer);
-      if(!current())return;
-      const decoded=new Map();
-      for(const [where,refs] of result.photos){const keep=refs.filter(ref=>ready.has(ref));if(keep.length)decoded.set(where,keep);}
-      if(!decoded.size){setAvailability(false,'เปิดรูปในเดือนนี้ไม่ได้ กรุณาลองใหม่ก่อนบันทึก PDF');return;}
-      const complete=result.complete&&ready.size===images.length;
-      paintEvidence(pages,data,decoded,complete);
+      if(!result.decoded.size){setAvailability(false,'เปิดรูปในเดือนนี้ไม่ได้ กรุณาลองใหม่ก่อนบันทึก PDF');return;}
+      paintEvidence(pages,data,result.decoded,result.complete);
       if(Number(mount.dataset.paUnmatchedPhotos)>0){setAvailability(true,'มีรูปที่ไม่ตรงหัวข้อในแบบรายงาน');return;}
-      setAvailability(complete,complete?'พร้อมบันทึก PDF รวม '+result.count+' รูปจากรายงานในเดือนที่เลือก':'ยังโหลดรูปไม่ครบ กรุณาเลือกชื่อหรือเดือนอีกครั้งก่อนบันทึก PDF');
+      setAvailability(result.complete,result.complete?'พร้อมบันทึก PDF รวม '+result.count+' รูปจากรายงานในเดือนที่เลือก':'ยังโหลดรูปไม่ครบ กรุณาเลือกชื่อหรือเดือนอีกครั้งก่อนบันทึก PDF');
       if(download)download.disabled=true;
+    }
+    try{
+      const cached=readyMonth(key);
+      if(cached){showMonth(cached);warmAdjacent(api,endpoint,value,pages,month,current,session);return;}
+      setAvailability(false,'กำลังตรวจสิทธิ์บัญชีมหิดลและโหลดรูป…');
+      let result;
+      if(warm?.key===key){try{result=await warm.work;}catch(_){/* try on demand below */}}
+      if(!current())return;
+      if(!result||!result.complete){
+        result=await requestEvidence(api,key+'|view:'+turn,value,month,endpoint,pages,current).then(decodeMonth);
+      }
+      if(!current())return;
+      showMonth(result);
+      if(monthSession===session&&!document.hidden&&result.complete){
+        rememberMonth(key,result,month);warmAdjacent(api,endpoint,value,pages,month,current,session);
+      }
     }catch(error){
       if(!current())return;
+      if(['ACCESS_DENIED','UNAUTHENTICATED','PA_WORK_PHOTOS_UNAVAILABLE','CONFIG_CHANGED'].includes(error?.code))clearMonths();
       if(error?.code==='PA_WORK_PHOTOS_UNAVAILABLE'){blank('แบบเปล่า • ใช้บัญชีมหิดลเพื่อเปิดรูปหลักฐาน');return;}
       if(error?.code==='PA_WORK_NOT_FOUND'){blank('แบบเปล่า • ยังไม่พบข้อมูลรายงานที่ผูกกับชื่อนี้');return;}
-
       setAvailability(false,'ยังยืนยันรูปของเดือนนี้ไม่ได้ กรุณาเลือกชื่อหรือเดือนอีกครั้งก่อนบันทึก PDF');
     }
   }
@@ -531,12 +596,14 @@
       const profile=paProfileName();
       if(profile===lastPaProfile){void openProfileReport();return;}
       lastPaProfile=profile;
-      evidenceRequests.clear();defaultOwnerGeneration++;ownerManuallyPicked=false;
+      clearMonths();evidenceRequests.clear();defaultOwnerGeneration++;ownerManuallyPicked=false;
       if(location.hash!=='#pa-online')return;
       clearPrint();invalidate();name.value='';hide();
       void openProfileReport();
     });
-    addEventListener('pagehide',()=>{evidenceRequests.clear();if(selectedName)invalidate();});
+    addEventListener('pagehide',()=>{clearMonths();evidenceRequests.clear();if(selectedName)invalidate();});
+    addEventListener('mu:data-changed',clearMonths);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMonths();});
   }
 
   async function renderDrivePhotos(evidence,data,value,turn){
