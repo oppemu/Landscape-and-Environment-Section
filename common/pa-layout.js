@@ -78,6 +78,8 @@
   function renderPages(definitions,template=null,evidenceByTopic=null,preparedWork=null){
     mount.paPdfSnapshot=null;
     mount.dataset.documentMonth=(template?._renderPeriod||reportPeriod()).month;
+    mount.dataset.renderedOwner=template?.name||'';
+    mount.dataset.renderedFormat=template?.name&&personalReports?.get(template.name)?.pages===definitions?'personal':'public';
     const pages=document.createDocumentFragment();
     const paperForm=template?.paperForm;
     const nirReport=Boolean(paperForm&&template.name.normalize('NFC').trim().replace(/\s+/g,' ')==='นิรมล กมลยชาติ');
@@ -298,8 +300,17 @@
     const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),4000);
     catalogPending=fetch(catalogUrl,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:ctl.signal})
       .then(r=>{if(!r.ok)throw Error('PA catalog unavailable');return r.json();})
-      .then(data=>{publicCatalog=decodePublicCatalog(data);if(location.hash==='#pa-online'&&document.activeElement===name)show();})
-      .catch(()=>{catalogFailed=true;if(location.hash==='#pa-online'&&document.activeElement===name)show();}).finally(()=>{clearTimeout(timer);catalogPending=null;});
+      .then(data=>{
+        publicCatalog=decodePublicCatalog(data);
+        if(location.hash!=='#pa-online')return;
+        if(selectedName&&!mount.dataset.renderedOwner&&publicCatalog.has(selectedName))void selectTemplate(selectedName);
+        else if(document.activeElement===name)show();
+      })
+      .catch(()=>{catalogFailed=true;if(location.hash==='#pa-online'&&document.activeElement===name)show();}).finally(()=>{
+        clearTimeout(timer);catalogPending=null;
+        if(location.hash==='#pa-online'&&selectedName&&!mount.dataset.renderedOwner&&!personalPending)
+          setAvailability(false,'พบชื่อแล้ว แต่ยังไม่มีเอกสาร PA ที่บัญชีนี้ดาวน์โหลดได้');
+      });
   }
   const savedKey='waste-pa-landscape-names-v1';
   let localNames=[], pending, lastFailure=0;
@@ -341,10 +352,10 @@
       }
       personalReports=entries;
       if(location.hash==='#pa-online'){
-        if(selectedName&&entries.has(selectedName)&&mount.dataset.templateAvailable!=='true')void selectTemplate(selectedName);
+        if(selectedName&&entries.has(selectedName)&&!personalReportsPreviouslyRendered())void selectTemplate(selectedName);
         else if(document.activeElement===name)show();
       }
-    }).catch(()=>{personalRetryAfter=Date.now()+10000;}).finally(()=>{personalPending=null;if(location.hash==='#pa-online'&&selectedName&&mount.dataset.templateAvailable!=='true')setAvailability(false,'พบชื่อแล้ว แต่ยังไม่มีเอกสาร PA ที่บัญชีนี้ดาวน์โหลดได้');});
+    }).catch(()=>{personalRetryAfter=Date.now()+10000;}).finally(()=>{personalPending=null;if(location.hash==='#pa-online'&&selectedName&&!mount.dataset.renderedOwner&&!catalogPending)setAvailability(false,'พบชื่อแล้ว แต่ยังไม่มีเอกสาร PA ที่บัญชีนี้ดาวน์โหลดได้');});
   }
   if(!publicOrigin)renderPages(blank);
   else setAvailability(false,'พิมพ์ชื่อและเลือกต้นแบบ PA ที่พบ');
@@ -384,7 +395,7 @@
     epoch++; templateAbort?.abort();templateAbort=null;selectedName='';
     mount.dataset.templateAvailable='';
     if(publicOrigin&&download)download.hidden=false;
-    if(publicOrigin){mount.replaceChildren();mount.paPdfSnapshot=null;setAvailability(false,'พิมพ์ชื่อและเลือกต้นแบบ PA ที่พบ');return;}
+    if(publicOrigin){delete mount.dataset.renderedOwner;mount.replaceChildren();mount.paPdfSnapshot=null;setAvailability(false,'พิมพ์ชื่อและเลือกต้นแบบ PA ที่พบ');return;}
     if(wasSelected)renderPages(blank);
     if(status){status.hidden=true;status.textContent='';}
     if(download)download.disabled=false;
@@ -418,7 +429,12 @@
         return;
       }
       const pages=publicCatalog?.get(value);
-      if(!pages){setAvailability(false,personalPending?'พบชื่อแล้ว กำลังตรวจเอกสาร PA…':'พบชื่อแล้ว แต่ยังไม่มีเอกสาร PA ที่บัญชีนี้ดาวน์โหลดได้');return;}
+      if(!pages){
+        // Show the new selection right away without creating a printable or misleading report.
+        mount.append(node('p',{class:'pa-paper-name'},value+' · '+(selectedPeriod.label||viewPeriod.value)));
+        setAvailability(false,(personalPending||catalogPending)?'กำลังเปิดแบบรายงาน…':'พบชื่อแล้ว แต่ยังไม่มีเอกสาร PA ที่บัญชีนี้ดาวน์โหลดได้');
+        return;
+      }
 
       renderPages(pages,{name:value,pages,_renderPeriod:selectedPeriod});setDocumentName(value);
       setTemplateOnly('แบบเปล่าสาธารณะ ไม่รวมผลการประเมินหรือหลักฐาน');
@@ -511,14 +527,14 @@
   }
   // Verified report previews stay in this tab only. Never persist PA photos or
   // details to a public file, service worker, or browser storage.
-  const paMonths=new Map(), monthJobs=new Map(), monthTtl=900000, monthByteLimit=64000000;
+  const paMonths=new Map(), monthJobs=new Map(), preparedText=new Map(), textJobs=new Map(), monthTtl=900000, monthByteLimit=64000000;
   let monthBytes=0, monthSession=0, warmTimer, monthJobId=0;
   function forgetMonth(key){
     const data=paMonths.get(key); if(data){monthBytes-=data.size;paMonths.delete(key);}
   }
   function clearMonths(){
     clearPreparedPaWork();
-    monthSession++;clearTimeout(warmTimer);monthJobs.clear();monthBytes=0;paMonths.clear();
+    monthSession++;clearTimeout(warmTimer);monthJobs.clear();textJobs.clear();preparedText.clear();monthBytes=0;paMonths.clear();
   }
   function readyMonth(key){
     const data=paMonths.get(key);
@@ -538,43 +554,87 @@
     const expires=Date.now()+(!data.complete?300000:(fresh||!data.count?120000:monthTtl));
     paMonths.set(key,{...data,size,expires});monthBytes+=size;
   }
-  async function decodeMonth(result){
+  async function decodeMonth(result,decodingBySource){
     if(!result.count)return {decoded:new Map(), count:0, complete:result.complete};
     const images=[...result.photos.values()].flat(), ready=new Set();
     let decodeTimer;
     await Promise.race([Promise.allSettled(images.map(async ref=>{
-      const image=new Image();
-      image.src=ref.src;await image.decode();
-      if(!image.naturalWidth||!image.naturalHeight||image.naturalWidth*image.naturalHeight>20000000)throw Error('PA photo dimensions');
-      ready.add(ref);
+      let decode=decodingBySource.get(ref.src);
+      if(!decode){
+        decode=(async()=>{
+          const image=new Image();
+          image.src=ref.src;await image.decode();
+          return Boolean(image.naturalWidth&&image.naturalHeight&&image.naturalWidth*image.naturalHeight<=20000000);
+        })();
+        decodingBySource.set(ref.src,decode);
+      }
+      if(await decode)ready.add(ref);
     })),new Promise(resolve=>{decodeTimer=setTimeout(resolve,7000);})]);
     clearTimeout(decodeTimer);
     const decoded=new Map();
     for(const [where,refs] of result.photos){const keep=refs.filter(ref=>ready.has(ref));if(keep.length)decoded.set(where,keep);}
     return {decoded,count:result.count,complete:result.complete&&ready.size===images.length};
   }
-  const cacheKey=(endpoint,value,month)=>JSON.stringify([endpoint,paProfileName(),value,month]);
+  const cacheKey=(endpoint,value,month,pages)=>JSON.stringify([endpoint,paProfileName(),value,month,personalReports?.get(value)?.pages===pages?'personal':'public']);
+  function personalReportsPreviouslyRendered(){return mount.dataset.renderedOwner===selectedName&&mount.dataset.renderedFormat==='personal';}
+  function readyText(key,pages){
+    const item=preparedText.get(key);
+    if(!item)return null;
+    if(item.expires<=Date.now()){preparedText.delete(key);return null;}
+    return item.pages===pages?item.work:null;
+  }
+  function loadText(api,endpoint,value,pages,month,key,session){
+    const existing=textJobs.get(key);
+    if(existing?.pages===pages)return existing.promise;
+    // Limit memory and prevent stale requests from repopulating it after a profile change.
+    if(textJobs.size>=3)textJobs.delete(textJobs.keys().next().value);
+    const entry={pages};
+    textJobs.set(key,entry);
+    entry.promise=api.request({action:'paWorkReportPhotoMedia',selectedName:value,month,photoPageVersion:2,
+      includeWorkDetails:true,preparedTextOnly:true},endpoint,8000).then(raw=>{
+      if(textJobs.get(key)!==entry||monthSession!==session||document.hidden||location.hash!=='#pa-online'||api.endpoint()!==endpoint)return null;
+      const work=window.PaEvidence.preparedWork(raw,{month,displayName:value,pages});
+      if(!work)return null;
+      const chars=raw.items.reduce((n,r)=>n+r.workDetails.length+r.assignmentLabel.length,0);
+      if(chars<=250000){
+        preparedText.delete(key);
+        if(preparedText.size>=12)preparedText.delete(preparedText.keys().next().value);
+        preparedText.set(key,{work,pages,expires:Date.now()+(work.size?120000:45000)});
+      }
+      return work;
+    }).finally(()=>{if(textJobs.get(key)===entry)textJobs.delete(key);});
+    return entry.promise;
+  }
   function loadMonth(api,endpoint,value,pages,month,key,session,onProgress){
     const existing=monthJobs.get(key);
-    if(existing){if(onProgress)existing.listeners.add(onProgress);return existing.work;}
+    if(existing){
+      if(onProgress){
+        existing.listeners.add(onProgress);
+        if(existing.partial)onProgress(existing.partial);
+      }
+      return existing.work;
+    }
     // Keep requests for the current and immediately previous selection; do
     // not make rapid month switches fan out into unbounded Drive reads.
     if(monthJobs.size>=2)monthJobs.delete(monthJobs.keys().next().value);
     const job={listeners:new Set(onProgress?[onProgress]:[])};
     const isActive=()=>monthJobs.get(key)===job&&monthSession===session&&!document.hidden&&
-      location.hash==='#pa-online'&&selectedName===value&&api.endpoint()===endpoint;
+      location.hash==='#pa-online'&&api.endpoint()===endpoint;
     monthJobs.set(key,job);
-    const decoded=new Map();
+    const decoded=new Map(),decodingBySource=new Map();
     function deliver(result){
       if(!isActive())return;
       for(const [k,items] of result.decoded)decoded.set(k,[...(decoded.get(k)||[]),...items]);
       const shown=[...decoded.values()].reduce((n,items)=>n+items.length,0);
-      if(shown)for(const listener of job.listeners)listener({decoded:new Map(decoded),count:shown,complete:false});
+      if(shown){
+        job.partial={decoded:new Map(decoded),count:shown,complete:false};
+        for(const listener of job.listeners)listener(job.partial);
+      }
     }
     let decoding=Promise.resolve();
     job.work=requestEvidence(api,key+'|job:'+(++monthJobId),value,month,endpoint,pages,isActive,
-      batch=>{decoding=decoding.then(()=>isActive()?decodeMonth(batch).then(deliver):undefined).catch(()=>{});})
-      .then(decodeMonth).then(result=>{
+      batch=>{decoding=decoding.then(()=>isActive()?decodeMonth(batch,decodingBySource).then(deliver):undefined).catch(()=>{});})
+      .then(result=>decodeMonth(result,decodingBySource)).then(result=>{
         if(!isActive())throw Error('PA scope changed');
         rememberMonth(key,result,month);return result;
       }).catch(async error=>{
@@ -591,11 +651,11 @@
     const [y,m]=month.split('-').map(Number), today=window.PaEvidence.period(new Date(),0).month;
     const candidates=[1,-1].map(i=>new Date(Date.UTC(y,m-1+i,1)).toISOString().slice(0,7))
       .filter(s=>s<=today&&window.PaEvidence.periodFor(s));
-    const next=candidates.find(s=>!readyMonth(cacheKey(endpoint,value,s)));
+    const next=candidates.find(s=>!readyMonth(cacheKey(endpoint,value,s,pages)));
     if(!next)return;
     warmTimer=setTimeout(()=>{
       if(!current()||monthSession!==session||monthJobs.size||document.hidden)return;
-      const key=cacheKey(endpoint,value,next);
+      const key=cacheKey(endpoint,value,next,pages);
       loadMonth(api,endpoint,value,pages,next,key,session).catch(()=>{});
     },450);
   }
@@ -603,11 +663,11 @@
     if(!publicOrigin||location.hash!=='#pa-online'||!pages||selectedName!==value||epoch!==turn)return;
     const api=window.UnifiedApi;
     if(typeof api?.request!=='function'||typeof api.endpoint!=='function'){setTemplateOnly('ยังเปิดรูปไม่ได้ แบบเปล่ายังใช้งานได้');return;}
-    const endpoint=api.endpoint(), month=selectedPeriod.month, key=cacheKey(endpoint,value,month), session=monthSession;
+    const endpoint=api.endpoint(), month=selectedPeriod.month, key=cacheKey(endpoint,value,month,pages), session=monthSession;
     const current=()=>epoch===turn&&location.hash==='#pa-online'&&selectedName===value&&reportPeriod().month===month&&api.endpoint()===endpoint;
     const data={name:value,pages,_renderPeriod:selectedPeriod,paperForm};
     const blank=message=>setTemplateOnly(message);
-    let prepared=null, lastMedia=null;
+    let prepared=readyText(key,pages), lastMedia=null, finished=false, mediaFailed=false;
     function showMonth(result){
       lastMedia=result;
       if(!result.count){
@@ -631,12 +691,8 @@
         showMonth(cached);
         if(cached.complete)warmAdjacent(api,endpoint,value,pages,month,current,session);
       }else setAvailability(false,'กำลังตรวจสิทธิ์บัญชีมหิดลและโหลดรูป…');
-      let finished=false;
-      const textRequest=api.request({action:'paWorkReportPhotoMedia',selectedName:value,month,photoPageVersion:2,
-        includeWorkDetails:true,preparedTextOnly:true},endpoint,8000).then(raw=>{
-        if(!stillCurrent())return;
-        const dataWork=window.PaEvidence.preparedWork(raw,{month,displayName:value,pages});
-        if(!dataWork)return;
+      function showPrepared(dataWork){
+        if(!stillCurrent()||mediaFailed||!dataWork)return;
         prepared=dataWork;
         mount.dataset.preparedPaState=prepared.size?'text':'empty';
         if(prepared.size){
@@ -645,9 +701,11 @@
             renderPages(pages,data,null,prepared);
             setAvailability(false,'แสดงรายละเอียดในรายงานแล้ว · กำลังโหลดรูปหลักฐาน');
           }
-        }else if(!lastMedia&&!finished)setAvailability(false,'เดือนที่เลือกยังไม่มีข้อมูลรายงาน');
-      }).catch(()=>{});
-      if(cached){void textRequest;return;}
+        }else if(!lastMedia&&!finished)setAvailability(false,'ยังไม่พบรายละเอียดที่เตรียมไว้ · กำลังตรวจรูปหลักฐาน');
+      }
+      if(prepared){if(!cached)showPrepared(prepared);}
+      else void loadText(api,endpoint,value,pages,month,key,session).then(showPrepared).catch(()=>{});
+      if(cached?.complete)return;
       const paintPartial=part=>{
         if(finished||!stillCurrent())return;
         showMonth(part);setAvailability(false,'แสดงรูปที่โหลดแล้ว · กำลังโหลดรูปที่เหลือ');
@@ -659,6 +717,7 @@
       if(result.complete&&result.decoded.size>0)mount.dataset.preparedPaState='complete';
       if(result.complete&&monthSession===session&&!document.hidden)warmAdjacent(api,endpoint,value,pages,month,current,session);
     }catch(error){
+      mediaFailed=true;
       if(!current())return;
       if(['ACCESS_DENIED','UNAUTHENTICATED','PA_WORK_PHOTOS_UNAVAILABLE','CONFIG_CHANGED'].includes(error?.code)){
         clearMonths();renderPages(pages,data);
