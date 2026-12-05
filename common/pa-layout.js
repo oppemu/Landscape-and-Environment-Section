@@ -334,7 +334,12 @@
     document.body.classList.add('pa-print-active');
     try{window.print();}catch(_){clearPrint();}
   });
+  function clearPreparedPaWork(){
+    mount.parentElement?.querySelector('.pa-prepared-work')?.remove();
+    delete mount.dataset.preparedPaState;
+  }
   function invalidate(){
+    clearPreparedPaWork();
     const wasSelected=Boolean(selectedName);
     if(download)download.textContent='ดาวน์โหลด PDF (ไม่รวมรูป)';
     epoch++; templateAbort?.abort();templateAbort=null;selectedName='';
@@ -473,6 +478,7 @@
     const data=paMonths.get(key); if(data){monthBytes-=data.size;paMonths.delete(key);}
   }
   function clearMonths(){
+    clearPreparedPaWork();
     monthSession++;clearTimeout(warmTimer);monthJobs.clear();monthBytes=0;paMonths.clear();
   }
   function readyMonth(key){
@@ -540,6 +546,34 @@
       loadMonth(api,endpoint,value,pages,next,key,session).catch(()=>{});
     },450);
   }
+  function preparedPaWorkEntries(raw,person,month){
+    if(raw?.ok!==true||raw.version!==3||raw.prepared!==true||raw.month!==month||
+      typeof raw.displayName!=='string'||normal(raw.displayName)!==person||!Array.isArray(raw.items)||raw.items.length>250)return null;
+    const rows=[];
+    for(const r of raw.items){
+      if(!r||typeof r.workDate!=='string'||!/^20\d{2}-\d{2}-\d{2}$/.test(r.workDate)||r.workDate.slice(0,7)!==month||!Number.isFinite(Date.parse(r.workDate+'T00:00:00Z'))||
+        typeof r.assignmentLabel!=='string'||!r.assignmentLabel.trim()||r.assignmentLabel.length>300||
+        typeof r.workDetails!=='string'||!r.workDetails.trim()||r.workDetails.length>5000)return null;
+      rows.push({date:r.workDate,label:r.assignmentLabel,details:r.workDetails});
+    }
+    return rows;
+  }
+  function showPreparedPaWork(rows){
+    const panel=node('section',{'class':'pa-prepared-work','aria-label':'รายละเอียดงานที่บันทึกไว้'});
+    panel.append(node('h3',{},'รายละเอียดงานที่บันทึกไว้'));
+    const entries=node('ol');
+    for(const r of rows){
+      const entry=node('li');
+      entry.append(node('strong',{},thaiDate.format(new Date(r.date+'T00:00:00Z'))+' · '+r.label));
+      const details=node('p',{},r.details);details.style.whiteSpace='pre-wrap';entry.append(details);
+      entries.append(entry);
+    }
+    panel.append(entries);
+    // The preview is not a page of the report or the basis of a PDF.
+    // It gives readable text before the existing protected photos are ready.
+    mount.before(panel);
+    return panel;
+  }
   async function loadSelectedPhotoMedia(value,pages,selectedPeriod,turn,paperForm=null){
     if(!publicOrigin||location.hash!=='#pa-online'||!pages||selectedName!==value||epoch!==turn)return;
     const api=window.UnifiedApi;
@@ -568,9 +602,27 @@
         return;
       }
       setAvailability(false,'กำลังตรวจสิทธิ์บัญชีมหิดลและโหลดรูป…');
-      const result=await loadMonth(api,endpoint,value,pages,month,key,session);
-      if(!current())return;
+      let mediaSettled=false, preparedPanel=null;
+      const stillCurrent=()=>current()&&monthSession===session&&!document.hidden;
+      void api.request({action:'paWorkReportPhotoMedia',selectedName:value,month,photoPageVersion:2,
+        includeWorkDetails:true,preparedTextOnly:true},endpoint,8000).then(raw=>{
+        if(mediaSettled||!stillCurrent())return;
+        const rows=preparedPaWorkEntries(raw,value,month);
+        if(!rows)return;
+        mount.dataset.preparedPaState=rows.length?'text':'empty';
+        if(rows.length){
+          preparedPanel=showPreparedPaWork(rows);
+          setAvailability(false,'แสดงรายละเอียดงานแล้ว · กำลังโหลดรูปหลักฐาน');
+        }else{
+          setAvailability(false,'เดือนที่เลือกยังไม่มีข้อมูลรายงาน');
+        }
+      }).catch(()=>{});
+      let result;
+      try{result=await loadMonth(api,endpoint,value,pages,month,key,session);}
+      finally{mediaSettled=true;}
+      if(!stillCurrent())return;
       showMonth(result);
+      if(result.complete&&result.decoded.size>0){preparedPanel?.remove();mount.dataset.preparedPaState='complete';}
       if(result.complete&&monthSession===session&&!document.hidden)warmAdjacent(api,endpoint,value,pages,month,current,session);
     }catch(error){
       if(!current())return;
