@@ -102,7 +102,7 @@
   function employeeTitle(data){
     if(data?.ok!==true||data.version!==1||typeof data.staff?.key!=='string'||!key.test(data.staff.key)||typeof data?.staff?.displayName!=='string'||!data.staff.displayName.trim()||
        data.staff.displayName.length>160||
-       !verifiedTopics(data.assignments)||!Array.isArray(data.peers)||data.peers.length>80)return false;
+       !verifiedTopics(data.assignments)||!Array.isArray(data.peers)||data.peers.length>=150)return false;
     const seen=new Set();
     return data.peers.every(x=>{
       if(typeof x?.key!=='string'||!key.test(x.key)||seen.has(x.key)||data.staff.key===x.key||
@@ -185,7 +185,7 @@
     if(files.length!==MAX_PHOTOS){message('แนบรูปประกอบ 1 รูปก่อนส่ง','error');return;}
     if(files.some(f=>f.size<1||f.size>MAX_INPUT)){message('แนบรูปขนาดไม่เกิน 25 MB ต่อรูป หรือลองเลือกภาพที่เล็กลง','error');return;}
     const collaborators=[...peers.values()].filter(p=>p.check.checked).map(p=>({employeeKey:p.key,assignmentKey:p.topic.value}));
-    if(collaborators.length>10||collaborators.some(p=>!peers.get(p.employeeKey).assignments.some(a=>a.key===p.assignmentKey))){message('เลือกหัวข้อ PA ให้ผู้ร่วมงานแต่ละคน (ไม่เกิน 10 คน)','error');return;}
+    if(collaborators.some(p=>!peers.get(p.employeeKey).assignments.some(a=>a.key===p.assignmentKey))){message('เลือกหัวข้อ PA ให้ผู้ร่วมงานแต่ละคน','error');return;}
     requestId ||= nextRequestId();
     const turn=generation, selectedName=getReporter(), authorAssignmentKey=assignment.value, activeEmployee=employeeKey,
       selectedEndpoint=endpoint, clientRequestId=requestId;
