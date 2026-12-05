@@ -9,6 +9,8 @@
       content="default-src 'self' data: blob:; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com/thumbnail https://lh3.googleusercontent.com https://science.mahidol.ac.th/news/wp-content/uploads/2021/05/May64-19-09-768x576.jpg https://inmu.mahidol.ac.th/th/wp-content/uploads/2024/06/050667_2-1024x683.jpg; connect-src 'self' http://127.0.0.1:17843 https://script.googleapis.com https://accounts.google.com/gsi/ https://script.google.com/macros/s/AKfycbz888TlLaIEN3fcj0lGf7vHKUgWibMZapSkmtyxErdfWub5oXx9aA-m78ZLGW-yYoNPRQ/exec https://script.googleusercontent.com/macros/echo; frame-src 'self' blob: https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'"
     />
     <link rel="manifest" href="manifest.webmanifest" />
+    <!-- Enable only when the live Apps Script supports dashboardMonthSummary -->
+    <meta name="waste-month-summary" content="off" />
     <meta name="theme-color" content="#1e5631" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="บันทึกงาน" />
@@ -149,7 +151,7 @@
                 <input type="month" id="pa-layout-period" min="2000-01" max="2099-12" required>
               </div>
               <p id="pa-template-status" role="status" aria-live="polite" hidden></p>
-              <button id="pa-layout-print" class="button" type="button">พิมพ์ / บันทึกเป็น PDF</button>
+              <button id="pa-layout-print" class="button" type="button" disabled>พิมพ์ / บันทึกเป็น PDF</button>
               <p id="pa-layout-pdf-error" role="alert" hidden>ดาวน์โหลด PDF ไม่สำเร็จ กรุณาลองใหม่</p>
             </div>
             <div class="pa-paper-view" role="group" aria-label="ตัวอย่างแบบรายงาน PA 13 หน้า">
@@ -414,33 +416,33 @@
     <script src="common/runtime.js"></script>
     <script src="config/staff.js?v=staff-instant-20261122"></script>
     <script src="common/profile.js"></script>
-    <script src="report.js"></script>
-    <script src="common/dataset-adapter.js?v=20261202-waste-db"></script>
+    <script type="application/json" data-app-feature="data" data-app-src="report.js"></script>
+    <script type="application/json" data-app-feature="data" data-app-src="common/dataset-adapter.js?v=20261202-waste-db"></script>
     <script src="config/app-config.js?v=pa-ready1"></script>
     <script src="common/navigation-config.js?v=20261130-food-coworkers"></script>
     <script src="common/form-photo.js?v=20261203-photo-55kb"></script><script src="common/durable-outbox.js"></script><script src="common/unified-client.js?v=20261203-bank-confirm"></script>
     <script src="common/icons.js"></script>
-    <script src="config/report-mappings.js"></script> <!-- ตั้งแหล่งข้อมูลเพิ่มเติมที่ยืนยันแล้ว -->
-    <script src="common/report-analytics.js?v=20261202-waste-db"></script> <!-- คำนวณข้อมูลกราฟ -->
-    <script src="common/dashboard-cache.js?v=2.4.104"></script>
-<script src="common/dashboard-executive.js?v=20261205-insights"></script>
-<script src="common/dashboard.js?v=20261204-executive"></script>
-    <script src="common/report-charts.js?v=20261202-waste-db"></script> <!-- วาดกราฟโดยไม่พึ่งเครือข่าย -->
-    <script src="config/report-source.js"></script> <!-- เลือกโหมดรายงานฐานรวมและรอบอ่านใหม่ ไม่ได้เก็บ Client ID -->
-    <script src="common/report-unified.js?v=20261121-foodpartial1"></script>
+    <script type="application/json" data-app-feature="data" data-app-src="config/report-mappings.js"></script> <!-- ตั้งแหล่งข้อมูลเพิ่มเติมที่ยืนยันแล้ว -->
+    <script type="application/json" data-app-feature="data" data-app-src="common/report-analytics.js?v=20261202-waste-db"></script> <!-- คำนวณข้อมูลกราฟ -->
+    <script type="application/json" data-app-feature="dashboard" data-app-src="common/dashboard-cache.js?v=2.4.104"></script>
+<script type="application/json" data-app-feature="dashboard" data-app-src="common/dashboard-executive.js?v=20261205-insights"></script>
+<script type="application/json" data-app-feature="dashboard" data-app-src="common/dashboard.js?v=20261204-executive-speed-20261205"></script>
+    <script type="application/json" data-app-feature="report,landscape" data-app-src="common/report-charts.js?v=20261202-waste-db"></script> <!-- วาดกราฟโดยไม่พึ่งเครือข่าย -->
+    <script type="application/json" data-app-feature="report" data-app-src="config/report-source.js"></script> <!-- เลือกโหมดรายงานฐานรวมและรอบอ่านใหม่ ไม่ได้เก็บ Client ID -->
+    <script type="application/json" data-app-feature="data" data-app-src="common/report-unified.js?v=20261121-foodpartial1"></script>
     <!-- ตัวสร้าง PDF โหลดไลบรารีและฟอนต์ภายในชุดเว็บเมื่อกดดาวน์โหลด ไม่ส่งข้อมูลรายงานไปบริการ PDF ภายนอก -->
-    <script src="common/report-edit.js?v=20261121-integer1"></script>
-    <script src="common/report-pdf.js?v=20261202-waste-db"></script>
-<script src="common/report-controller.js?v=20261202-waste-db"></script>
-<script src="common/report-preview.js"></script>
+    <script type="application/json" data-app-feature="report,landscape" data-app-src="common/report-edit.js?v=20261121-integer1"></script>
+    <script type="application/json" data-app-feature="data" data-app-src="common/report-pdf.js?v=20261202-waste-db"></script>
+<script type="application/json" data-app-feature="report" data-app-src="common/report-controller.js?v=20261202-waste-db"></script>
+<script type="application/json" data-app-feature="report" data-app-src="common/report-preview.js"></script>
     <script src="common/bank-import-parser.js"></script>
     <script src="common/bank-direct-open.js?v=20261203-bank-confirm"></script>
-    <script src="common/module-host.js?v=pa-mobile-desktop-preview-20261130"></script><script src="common/pa-api-transport.js?v=1"></script><script src="common/pa-online.js?v=6"></script><script src="common/pa-pagination.js?v=pa-work-details-20261127"></script><script src="common/pa-evidence.js?v=pa-work-details-20261127"></script><script src="common/pa-draft.js?v=pa-mobile-desktop-preview-20261130"></script><script src="common/pa-layout.js?v=pa-nir-inline-20261204"></script><script src="common/pa-layout-pdf.js?v=pa-signers-date-20261130"></script><script src="common/pa-work.js?v=20261203-photo-55kb"></script>
+    <script src="common/module-host.js?v=pa-mobile-desktop-preview-20261130"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-api-transport.js?v=1"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-online.js?v=6"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-pagination.js?v=pa-work-details-20261127"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-evidence.js?v=pa-work-details-20261127"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-draft.js?v=pa-mobile-desktop-preview-20261130"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-layout.js?v=pa-nir-inline-20261204"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-layout-pdf.js?v=pa-signers-date-20261130"></script><script type="application/json" data-app-feature="paWork" data-app-src="common/pa-work.js?v=20261203-photo-55kb"></script>
     <script src="common/profile-controller.js?v=staff-instant-20261122"></script>
 
-    <script src="modules/contractor-landscape/work-options.js"></script>
-    <script src="common/landscape-report.js"></script>
-    <script src="app.js?v=pa-profile1"></script><script src="landscape-guest-gallery.js?v=pa-gallery-20261130" defer></script><script src="landscape-home.js?v=pa-gallery-20261130" defer></script><script src="common/cinematic-home.js?v=20261130" defer></script>
+    <script type="application/json" data-app-feature="landscape" data-app-src="modules/contractor-landscape/work-options.js"></script>
+    <script type="application/json" data-app-feature="landscape" data-app-src="common/landscape-report.js"></script>
+    <script src="app.js?v=route-lazy-20261205"></script><script src="landscape-guest-gallery.js?v=pa-gallery-20261130" defer></script><script src="landscape-home.js?v=pa-gallery-20261130" defer></script><script src="common/cinematic-home.js?v=20261130" defer></script>
     <script src="common/sidebar.js"></script>
     <script src="common/pwa.js"></script>
   </body>

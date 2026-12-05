@@ -1,40 +1,147 @@
-/* ตัวควบคุมหน้าแอปหลัก: route เมนู iframe และการเปลี่ยนบริบทผู้กรอก
- * หน้ารายงานและฟอร์มมีตัวควบคุมแยกกัน การแสดงเมนูไม่ใช่สิทธิ์เข้าถึงฐานข้อมูล */
-/* Application bootstrap. Configuration and behavior live in purpose-specific files. */
-(async function () {
+/* App shell starts independently of report, dashboard, and PA assets. */
+(function () {
   'use strict';
-  // สร้างตัวควบคุมรายงานหนึ่งชุด แล้วใช้ร่วมกันกับทุกหน้า
-  const report = HubReportController.create();
-  let host;
-  // ชื่อโปรไฟล์ใช้แสดงในฟอร์ม ไม่ใช่หลักฐานสิทธิ์บัญชี Google
+  const $ = id => document.getElementById(id);
+  const assets = Array.from(document.querySelectorAll('script[data-app-feature]'), node => ({
+    groups: node.dataset.appFeature.split(','), src: node.dataset.appSrc,
+  }));
+  const scriptLoads = new Map(), groupLoads = new Map();
+  // Same-origin files are discovered in the static page. async=false runs them in
+  // insertion order, while downloads in the same group can run in parallel.
+  function loadScript(src) {
+    if (scriptLoads.has(src)) return scriptLoads.get(src);
+    const tag = document.createElement('script');
+    tag.async = false;
+    tag.src = src;
+    const loaded = new Promise((resolve, reject) => {
+      tag.onload = resolve;
+      tag.onerror = () => {
+        scriptLoads.delete(src);
+        tag.remove();
+        reject(new Error('Feature asset unavailable'));
+      };
+    });
+    scriptLoads.set(src, loaded);
+    document.head.append(tag);
+    return loaded;
+  }
+  function loadGroup(key) {
+    if (groupLoads.has(key)) return groupLoads.get(key);
+    // Prevent an optional group from evaluating if one of its dependencies fails.
+    const files = assets.filter(a => a.groups.includes(key));
+    const loaded = (async () => {
+      if (key !== 'data' && key !== 'paWork') await loadGroup('data');
+      // On a failed file, waiting for earlier assets to settle keeps retry order
+      // deterministic. Built-in load/error still works on slow connections.
+      const outcomes = await Promise.allSettled(files.map(a => loadScript(a.src)));
+      if (outcomes.some(x => x.status === 'rejected')) throw new Error('Feature assets unavailable');
+    })().catch(error => {groupLoads.delete(key);throw error;});
+    groupLoads.set(key, loaded);
+    return loaded;
+  }
+  let report, host, mountedDashboard = false;
+  const preparing = new Map();
+  const specs = {
+    '#report': ['report', 'report-view', 'import-status'],
+    '#report-landscape': ['landscape', 'landscape-report-view', null],
+    '#pa-online': ['pa', 'pa-online-view', 'pa-template-status'],
+    '#pa-work-report': ['paWork', 'pa-work-view', 'pa-work-status'],
+  };
+  function area() {
+    if ($('dashboard-overview') && !$('dashboard-overview').hidden) {
+      return ['dashboard','dashboard-overview','dashboard-status'];
+    }
+    const result = specs[location.hash];
+    return result && !$(result[1])?.hidden ? result : null;
+  }
+  function prepare() {
+    const requested = area();
+    if (!requested) return;
+    const [key, sectionId, statusId] = requested;
+    // Mounted features already have their ordinary navigation listeners.
+    if (preparing.has(key)) return;
+    const section = $(sectionId), status = statusId && $(statusId);
+    const placeholder = status ? null : document.createElement('p');
+    if (placeholder) {
+      placeholder.setAttribute('role','status');
+      section.append(placeholder);
+    }
+    const notice = status || placeholder;
+    const previousText = notice.textContent, previousHidden = notice.hidden;
+    notice.hidden = false;
+    notice.textContent = 'กำลังเปิดส่วนนี้…';
+    const controls = (key === 'pa' ? ['pa-layout-name','pa-layout-period']
+      : key === 'dashboard' ? ['dashboard-month-choice','dashboard-year-choice','dashboard-refresh']
+      : []).map(id => $(id)).filter(x => x && !x.disabled);
+    controls.forEach(x => {x.disabled = true;});
+    function restore() {
+      controls.forEach(x => {x.disabled = false;});
+      // Keep any newer status that the feature itself already painted.
+      if (notice.textContent === 'กำลังเปิดส่วนนี้…') {
+        notice.textContent = previousText;
+        notice.hidden = previousHidden;
+      }
+      placeholder?.remove();
+    }
+    const task = loadGroup(key).then(() => {
+      restore();
+      const active = area()?.[0] === key;
+      if (key === 'report') {
+        report = window.HubReportController.create();
+        if (active) report.enter();
+      } else if (key === 'landscape' && active) {
+        window.HubLandscapeReport.enter();
+      } else if (key === 'dashboard' && active && !mountedDashboard) {
+        window.HubDashboard.mount();
+        mountedDashboard = true;
+      }
+    }).catch(() => {
+      restore();
+      preparing.delete(key);
+      if (area()?.[0] !== key) return;
+      const retry = document.createElement('button');
+      retry.type = 'button'; retry.className = 'button'; retry.textContent = 'ลองโหลดหน้านี้อีกครั้ง';
+      retry.addEventListener('click', () => {retry.remove();prepare();},{once:true});
+      section.prepend(retry);
+    });
+    preparing.set(key, task);
+  }
+  const reportBridge = {enter: () => report?.enter(), hasData: () => Boolean(report?.hasData())};
   const profile = HubProfileController.create({
-    hasWork: () => host.hasDrafts() || report.hasData(),
+    hasWork: () => host.hasDrafts() || reportBridge.hasData(),
     resetWork: () => {
       host.reset();
-      report.reset();
-      if (window.HubLandscapeReport) window.HubLandscapeReport.reset();
-      if (window.HubDashboard && window.HubDashboard.reset) window.HubDashboard.reset();
+      report?.reset();
+      window.HubLandscapeReport?.reset();
+      window.HubDashboard?.reset?.();
     },
     onChange: (reset) => {
       if (reset) location.hash = 'overview';
       else host.broadcastProfile();
       host.route();
       window.dispatchEvent(new Event('mu:profile-changed'));
-      if (window.HubDashboard && window.HubDashboard.activate) window.HubDashboard.activate();
+      showRequested();
     },
   });
-  // เชื่อมหน้าฟอร์มย่อยกับรายงานและตัวเลือกผู้กรอก
   host = HubModuleHost.create({
-    report,
+    report: reportBridge,
     getName: profile.getName,
     openProfile: profile.open,
   });
-  if (window.HubDashboard) window.HubDashboard.mount();
+  function showRequested() {
+    if (area()?.[0] === 'dashboard' && window.HubDashboard?.mount && !mountedDashboard) {
+      window.HubDashboard.mount();
+      mountedDashboard = true;
+    } else prepare();
+  }
+  window.addEventListener('hashchange', showRequested);
+  window.matchMedia?.('(min-width: 900px)')?.addEventListener('change',showRequested);
   host.route();
   window.dispatchEvent(new Event('mu:profile-changed'));
+  showRequested();
   const api=window.HubConfig?.api;
   if (!api?.webAppUrl || !api?.spreadsheetId) {
-    const notice=document.getElementById('profile-storage-status');
+    const notice=$('profile-storage-status');
     notice.textContent='โหมดดูหน้าเว็บ: ยังไม่เชื่อมฐานข้อมูล ตั้ง Web App URL และรหัสฐานใน config/app-config.js ก่อนใช้งานจริง';
     notice.hidden=false;
     document.body.classList.remove('profile-required');
