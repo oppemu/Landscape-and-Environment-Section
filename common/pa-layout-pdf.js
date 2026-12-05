@@ -78,6 +78,7 @@
   const load=url=>new Promise((yes,no)=>{const script=document.createElement('script');script.src=url;script.onload=yes;script.onerror=no;document.head.append(script);});
   async function ready(){
     if(!loading)loading=(async()=>{
+      if(!window.HubReportPdf && window.HubEnsurePaPdf)await window.HubEnsurePaPdf();
       if(!window.pdfMake)await load('assets/vendor/pdfmake/pdfmake.min.js');
       if(!window.HubPdfFonts)await load('assets/vendor/pdfmake/sarabun-vfs.js');
       return window.HubReportPdf.configure(window.pdfMake,window.HubPdfFonts);
