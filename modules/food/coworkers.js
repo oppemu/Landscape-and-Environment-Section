@@ -1,22 +1,17 @@
 (function(root){'use strict';
  const normalize=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
  const selected=new Map(), $=id=>document.getElementById(id);
- const input=$('foodCoworkerSearch'),options=$('foodCoworkerSuggestions'),status=$('foodCoworkerStatus'),chips=$('foodCoworkerSelected'),
+ const input=$('foodCoworkerSearch'),options=$('foodCoworkerSuggestions'),status=$('foodCoworkerStatus'),
    recorder=$('foodRecorder'), dropdown=$('foodCoworkerDropdown'), summary=$('foodCoworkerLabelButton'), retry=$('foodCoworkerRetry');
  let roster=null, pending=null, rosterEndpoint=null;
- const say=text=>{status.textContent=text;};
+ const say=text=>{status.textContent=text;status.hidden=!text;};
  function button(label,handler){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',handler);return b;}
  const getPrimary=()=>{let profile;try{profile=root.parent.HubSelectedProfile?.get?.()?.name;}catch(_){}return [normalize(recorder.value),normalize(profile)];};
- function renderChips(){
-   chips.replaceChildren();
+ function updateCount(){
    summary.textContent=selected.size?'เลือกแล้ว '+selected.size+' คน':'เลือกผู้ทำงานร่วม';
-   for(const [key,name] of selected){
-     const b=button(name+' ×',()=>{selected.delete(key);render();summary.focus();});
-     b.setAttribute('aria-label','เอาชื่อ '+name+' ออก');chips.append(b);
-   }
  }
  function render(){
-   renderChips();
+   updateCount();
    if(!roster)return;
    const query=normalize(input.value), exclude=new Set(getPrimary());
    const shown=roster.filter(name=>!exclude.has(normalize(name))&&normalize(name).includes(query));
@@ -25,12 +20,11 @@
      row.className='food-coworker-option';check.type='checkbox';check.checked=selected.has(key);span.textContent=name;
      check.addEventListener('change',()=>{
        if(check.checked) selected.set(key,name); else selected.delete(key);
-       renderChips();
-       say(selected.size?'เลือกผู้ทำงานร่วมแล้ว '+selected.size+' คน':'ยังไม่ได้เลือกผู้ทำงานร่วม');
+       updateCount();
      });
      row.append(check,span);return row;
    }));
-   say(shown.length?(selected.size?'เลือกผู้ทำงานร่วมแล้ว '+selected.size+' คน':''):'ไม่พบชื่อที่เลือกได้');
+   say(shown.length?'':'ไม่พบชื่อที่เลือกได้');
  }
  async function load(){
    const api=root.UnifiedApi, endpoint=api?.endpoint?.();
