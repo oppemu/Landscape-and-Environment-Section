@@ -107,10 +107,60 @@ function getWorker(){
   }} catch (_) {}
   return '';
 }
+const paContexts=[
+ ['','เลือกตามลักษณะงาน (ไม่บังคับ)'],['nursery','ผลิต/เพาะชำพันธุ์ไม้ MU GARDEN'],['garden','ดูแลเรือนเพาะชำ/ไม้กระถาง MU GARDEN/สวนแนวตั้ง'],
+ ['staff','ดูแลพื้นที่โดยเจ้าหน้าที่'],['contractor','ผู้รับจ้างดูแลสวนส่วนกลาง'],['trees','รุกขกรรมต้นไม้ใหญ่พื้นที่ส่วนกลาง'],
+ ['contractor-trees','รุกขกรรมต้นไม้ใหญ่ของผู้รับจ้าง'],['ceremony','จัดต้นไม้สำหรับงานพิธี'],['assigned','งานที่ได้รับมอบหมาย/ขอกำลังช่วยงาน'],
+ ['central','กิจกรรมส่วนกลางของกองหรือมหาวิทยาลัย']
+];
+const paNormalize=s=>String(s??'').normalize('NFKC').trim().replace(/\s+/gu,' ');
+let paRoster=null,paLoading=null,paEndpoint=null;
+const paSelections=all.map((panel,i)=>{
+  const n=i+1, wrap=document.createElement('div');
+  wrap.className='field-row';
+  wrap.style.marginTop='12px';
+  wrap.innerHTML='<div class="group"><label for="pa-context-'+n+'" class="lbl">บริบทงานสำหรับ PA</label><select id="pa-context-'+n+'">'+paContexts.map(([key,name])=>'<option value="'+key+'">'+escapeHtml(name)+'</option>').join('')+'</select></div>'+
+    '<details class="group card"><summary>เลือกผู้ทำงานร่วม</summary><div class="pad"><label class="lbl" for="pa-coworker-search-'+n+'">ค้นหาชื่อผู้ทำงานร่วม</label><input type="text" id="pa-coworker-search-'+n+'" autocomplete="off"><div class="options" style="margin-top:8px;max-height:16em;overflow:auto"></div><p role="status"></p><button type="button" class="subtle" hidden>ลองโหลดรายชื่อใหม่</button></div></details>';
+  panel.querySelector('.sectionbody').append(wrap);
+  const drop=wrap.querySelector('details'), summary=drop.querySelector('summary'), search=drop.querySelector('input'),
+    options=drop.querySelector('.options'), status=drop.querySelector('[role="status"]'), retry=drop.querySelector('button'), selected=new Set();
+  function render(){
+    if(selected.has(getWorker()))selected.delete(getWorker());
+    summary.textContent=selected.size?'เลือกผู้ทำงานร่วม '+selected.size+' คน':'เลือกผู้ทำงานร่วม';
+    if(!paRoster)return;
+    const q=paNormalize(search.value), worker=paNormalize(getWorker());
+    const names=paRoster.filter(name=>paNormalize(name)!==worker&&paNormalize(name).includes(q));
+    options.replaceChildren(...names.map(name=>{
+      const row=document.createElement('label'),ch=document.createElement('input'),sp=document.createElement('span');
+      row.className='choice';ch.type='checkbox';ch.checked=selected.has(name);sp.textContent=name;
+      ch.addEventListener('change',()=>{if(ch.checked)selected.add(name);else selected.delete(name);summary.textContent=selected.size?'เลือกผู้ทำงานร่วม '+selected.size+' คน':'เลือกผู้ทำงานร่วม';});
+      row.append(ch,sp);return row;
+    }));
+    status.textContent=names.length?'':'ไม่พบชื่อ';retry.hidden=true;
+  }
+  async function load(){
+    try{
+      const api=window.parent.UnifiedApi,ep=api.endpoint();
+      if(!paRoster||ep!==paEndpoint){
+        status.textContent='กำลังโหลดรายชื่อ…';retry.hidden=true;
+        if(!paLoading)paLoading=api.request({action:'foodCoworkerOptions',listAll:true},ep,15000).then(data=>{
+          if(data?.version!==2||!Array.isArray(data.names)||!data.names.every(n=>typeof n==='string'&&n.length<=180))throw Error();
+          paRoster=[...new Set(data.names)];paEndpoint=ep;
+        }).finally(()=>{paLoading=null;});
+        await paLoading;
+      }
+      render();
+    }catch(_){status.textContent='ยังดึงรายชื่อไม่ได้ กรุณาลองใหม่';retry.hidden=false;}
+  }
+  drop.addEventListener('toggle',()=>{if(drop.open)void load();});retry.addEventListener('click',()=>void load());
+  search.addEventListener('input',render);search.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
+  return {render, get(){return {context:wrap.querySelector('select').value,coworkers:[...selected]};},clear(){selected.clear();drop.open=false;search.value='';render();}};
+});
 function refreshDefaults(){
   if(!dateEdited)syncDate(today());
   const name=getWorker();
   workerFields.forEach(field=>{field.value=name;});
+  paSelections.forEach(p=>p.render());
 }
 refreshDefaults();
 window.addEventListener('message',event=>{
@@ -157,6 +207,11 @@ form.addEventListener('submit',async event=>{
       for(const file of files){const ready=await photo(file);total+=ready.base64.length;if(total>6000000)throw Error('รูปทั้งหมดมีขนาดรวมมากเกินไป ลองลดจำนวนรูป');photos.push({mimeType:ready.mimeType,base64:ready.base64});}
       payload.activities.push({task,place:val('place'+n),photos});
     }
+    payload.paAssignments=paSelections.map((s,i)=>{
+      const value=s.get();
+      if(value.coworkers.length&&(!payload.activities[i].task||paEndpoint!==api.endpoint())){revealOnly(all[i]);throw Error('กรุณาเลือกงานและตรวจรายชื่อผู้ทำงานร่วมในรายการที่ '+(i+1));}
+      return value;
+    });
     const data=await api.landscapeDaily(payload);
     if(!data||data.status!=='success'||!data.id||!Number.isInteger(data.sourceRow)||data.sourceRow<2)throw Error('ยังยืนยันผลไม่ได้ กรุณากดส่งรายการเดิมอีกครั้งโดยไม่แก้ข้อมูล');
     form.reset();setTimeout(()=>report('success','บันทึกแล้ว รหัสรายงาน '+data.id),10);
@@ -166,7 +221,7 @@ form.addEventListener('submit',async event=>{
 form.addEventListener('reset',()=>{
   result.hidden=true;
   setTimeout(()=>{
-    dateEdited=false;refreshDefaults();
+    dateEdited=false;paSelections.forEach(p=>p.clear());refreshDefaults();
     all.forEach((d,i)=>{d.open=false;const n=i+1;groupState(n);const s=$('#photo'+n+'-status');s.textContent='';s.classList.remove('bad');});
     $('#supervisor').open=false;syncToggle();
   },0);
