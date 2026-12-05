@@ -108,6 +108,13 @@ function getWorker(){
   return '';
 }
 const paNormalize=s=>String(s??'').normalize('NFKC').trim().replace(/\s+/gu,' ');
+// Classify specific job titles without adding a field to the form.
+function paContextForTask(task){
+  const title=paNormalize(task).replace(/\s+/gu,'');
+  if(title==='งานจัดต้นไม้ตกแต่งสถานที่')return 'ceremony';
+  if(title==='งานขนย้ายวัสดุอุปกรณ์')return 'assigned';
+  return '';
+}
 let paRoster=null,paLoading=null,paEndpoint=null;
 const paSelections=all.map((panel,i)=>{
   const n=i+1, wrap=document.createElement('div');
@@ -148,7 +155,6 @@ const paSelections=all.map((panel,i)=>{
   }
   drop.addEventListener('toggle',()=>{if(drop.open)void load();});retry.addEventListener('click',()=>void load());
   search.addEventListener('input',render);search.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
-  // A blank context lets the PA service use the existing task and place rules.
   return {render, get(){return {context:'',coworkers:[...selected]};},clear(){selected.clear();drop.open=false;search.value='';render();}};
 });
 function refreshDefaults(){
@@ -205,7 +211,7 @@ form.addEventListener('submit',async event=>{
     payload.paAssignments=paSelections.map((s,i)=>{
       const value=s.get();
       if(value.coworkers.length&&(!payload.activities[i].task||paEndpoint!==api.endpoint())){revealOnly(all[i]);throw Error('กรุณาเลือกงานและตรวจรายชื่อผู้ทำงานร่วมในรายการที่ '+(i+1));}
-      return value;
+      return {...value,context:paContextForTask(payload.activities[i].task)};
     });
     const data=await api.landscapeDaily(payload);
     if(!data||data.status!=='success'||!data.id||!Number.isInteger(data.sourceRow)||data.sourceRow<2)throw Error('ยังยืนยันผลไม่ได้ กรุณากดส่งรายการเดิมอีกครั้งโดยไม่แก้ข้อมูล');
