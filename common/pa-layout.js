@@ -467,13 +467,13 @@
   }
   // Verified report previews stay in this tab only. Never persist PA photos or
   // details to a public file, service worker, or browser storage.
-  const paMonths=new Map(), monthTtl=300000, monthByteLimit=32000000;
-  let monthBytes=0, monthSession=0, warm=null, warmTimer;
+  const paMonths=new Map(), monthJobs=new Map(), monthTtl=900000, monthByteLimit=64000000;
+  let monthBytes=0, monthSession=0, warmTimer, monthJobId=0;
   function forgetMonth(key){
     const data=paMonths.get(key); if(data){monthBytes-=data.size;paMonths.delete(key);}
   }
   function clearMonths(){
-    monthSession++;clearTimeout(warmTimer);warm=null;monthBytes=0;paMonths.clear();
+    monthSession++;clearTimeout(warmTimer);monthJobs.clear();monthBytes=0;paMonths.clear();
   }
   function readyMonth(key){
     const data=paMonths.get(key);
@@ -482,7 +482,7 @@
     paMonths.delete(key);paMonths.set(key,data);return data;
   }
   function rememberMonth(key,data,month){
-    if(!data.complete)return;
+    if(!data.complete&&!data.decoded.size)return;
     let size=0;
     for(const refs of data.decoded.values())for(const ref of refs)size+=ref.src.length+2*(ref.caption?.length||0);
     if(size>monthByteLimit)return;
@@ -490,7 +490,7 @@
     for(const [k,v] of paMonths)if(Date.now()>=v.expires)forgetMonth(k);
     while(paMonths.size>=6||monthBytes+size>monthByteLimit)forgetMonth(paMonths.keys().next().value);
     const fresh=month===window.PaEvidence.period(new Date(),0).month;
-    const expires=Date.now()+(fresh||!data.count?45000:monthTtl);
+    const expires=Date.now()+(!data.complete?300000:(fresh||!data.count?120000:monthTtl));
     paMonths.set(key,{...data,size,expires});monthBytes+=size;
   }
   async function decodeMonth(result){
@@ -509,25 +509,35 @@
     return {decoded,count:result.count,complete:result.complete&&ready.size===images.length};
   }
   const cacheKey=(endpoint,value,month)=>JSON.stringify([endpoint,paProfileName(),value,month]);
+  function loadMonth(api,endpoint,value,pages,month,key,session){
+    const existing=monthJobs.get(key);
+    if(existing)return existing.work;
+    // Keep requests for the current and immediately previous selection; do
+    // not make rapid month switches fan out into unbounded Drive reads.
+    if(monthJobs.size>=2)monthJobs.delete(monthJobs.keys().next().value);
+    const job={};
+    const isActive=()=>monthJobs.get(key)===job&&monthSession===session&&!document.hidden&&
+      location.hash==='#pa-online'&&selectedName===value&&api.endpoint()===endpoint;
+    monthJobs.set(key,job);
+    job.work=requestEvidence(api,key+'|job:'+(++monthJobId),value,month,endpoint,pages,isActive)
+      .then(decodeMonth).then(result=>{
+        if(!isActive())throw Error('PA scope changed');
+        rememberMonth(key,result,month);return result;
+      }).finally(()=>{if(monthJobs.get(key)===job)monthJobs.delete(key);});
+    return job.work;
+  }
   function warmAdjacent(api,endpoint,value,pages,month,current,session){
-    // One adjacent request at a time, in a visible report already opened by
-    // the user. Never fetch a year's photos or warm multiple people's reports.
     clearTimeout(warmTimer);
-    if(warm)return;
+    if(monthJobs.size)return;
     const [y,m]=month.split('-').map(Number), today=window.PaEvidence.period(new Date(),0).month;
     const candidates=[1,-1].map(i=>new Date(Date.UTC(y,m-1+i,1)).toISOString().slice(0,7))
       .filter(s=>s<=today&&window.PaEvidence.periodFor(s));
     const next=candidates.find(s=>!readyMonth(cacheKey(endpoint,value,s)));
     if(!next)return;
     warmTimer=setTimeout(()=>{
-      if(!current()||warm||document.hidden)return;
+      if(!current()||monthSession!==session||monthJobs.size||document.hidden)return;
       const key=cacheKey(endpoint,value,next);
-      const isActive=()=>monthSession===session&&!document.hidden&&location.hash==='#pa-online'&&selectedName===value&&
-        (reportPeriod().month===month||reportPeriod().month===next)&&api.endpoint()===endpoint;
-      const work=requestEvidence(api,key+'|warm:'+session,value,next,endpoint,pages,isActive)
-        .then(decodeMonth).then(result=>{if(isActive())rememberMonth(key,result,next);return result;});
-      const job={key,work};warm=job;
-      work.catch(()=>{}).finally(()=>{if(warm===job)warm=null;});
+      loadMonth(api,endpoint,value,pages,next,key,session).catch(()=>{});
     },450);
   }
   async function loadSelectedPhotoMedia(value,pages,selectedPeriod,turn,paperForm=null){
@@ -546,25 +556,22 @@
       }
       if(!result.decoded.size){setAvailability(false,'เปิดรูปในเดือนนี้ไม่ได้ กรุณาลองใหม่ก่อนบันทึก PDF');return;}
       paintEvidence(pages,data,result.decoded,result.complete);
-      if(Number(mount.dataset.paUnmatchedPhotos)>0){setAvailability(true,'มีรูปที่ไม่ตรงหัวข้อในแบบรายงาน');return;}
+      if(result.complete&&Number(mount.dataset.paUnmatchedPhotos)>0){setAvailability(true,'มีรูปที่ไม่ตรงหัวข้อในแบบรายงาน');return;}
       setAvailability(result.complete,result.complete?'พร้อมบันทึก PDF รวม '+result.count+' รูปจากรายงานในเดือนที่เลือก':'ยังโหลดรูปไม่ครบ กรุณาเลือกชื่อหรือเดือนอีกครั้งก่อนบันทึก PDF');
       if(download)download.disabled=true;
     }
     try{
       const cached=readyMonth(key);
-      if(cached){showMonth(cached);warmAdjacent(api,endpoint,value,pages,month,current,session);return;}
-      setAvailability(false,'กำลังตรวจสิทธิ์บัญชีมหิดลและโหลดรูป…');
-      let result;
-      if(warm?.key===key){try{result=await warm.work;}catch(_){/* try on demand below */}}
-      if(!current())return;
-      if(!result||!result.complete){
-        result=await requestEvidence(api,key+'|view:'+turn,value,month,endpoint,pages,current).then(decodeMonth);
+      if(cached){
+        showMonth(cached);
+        if(cached.complete)warmAdjacent(api,endpoint,value,pages,month,current,session);
+        return;
       }
+      setAvailability(false,'กำลังตรวจสิทธิ์บัญชีมหิดลและโหลดรูป…');
+      const result=await loadMonth(api,endpoint,value,pages,month,key,session);
       if(!current())return;
       showMonth(result);
-      if(monthSession===session&&!document.hidden&&result.complete){
-        rememberMonth(key,result,month);warmAdjacent(api,endpoint,value,pages,month,current,session);
-      }
+      if(result.complete&&monthSession===session&&!document.hidden)warmAdjacent(api,endpoint,value,pages,month,current,session);
     }catch(error){
       if(!current())return;
       if(['ACCESS_DENIED','UNAUTHENTICATED','PA_WORK_PHOTOS_UNAVAILABLE','CONFIG_CHANGED'].includes(error?.code))clearMonths();
