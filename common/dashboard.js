@@ -228,6 +228,13 @@ function validGraphSnapshot(value,month){
    typeof r.available==='boolean'&&(r.available?['sale','purchase','profit','quantityKg'].every(k=>n(r[k]))&&r.units&&typeof r.units==='object':typeof r.note==='string'))&&
   n(g.annual.highest)&&Array.isArray(g.annual.bestMonths)&&Number.isInteger(g.annual.coverage);
 }
+// Bound the complete probe, including a cold relay connection. A late result cannot win.
+function dashboardPreparedDeadline(start, waitMs=2000){
+ let timer;
+ return Promise.race([Promise.resolve().then(start),new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(Error('SUMMARY_WAIT_LIMIT')),waitMs);
+ })]).finally(()=>clearTimeout(timer));
+}
 function currentMonth(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit'}).format(new Date());}
 const iconPaths={food:'M11 3c1 2 2 3 2 5m-1-3c-3-3-5-2-5-2m6 5c3-3 5-3 6-2M7 9c2-1 4 0 5 1 2-1 4-2 6-1 2 2 1 5-1 7l2 5c-3 1-5-1-7-1-2 0-4 2-7 1l2-5C5 14 5 11 7 9z',fresh:'M12 21V11M12 15C5 15 3 11 3 5c6 0 9 4 9 10zM12 12c0-6 4-9 10-9 0 7-4 10-10 10',general:'M4 6h16M9 3h6v3M6 6l1 15h10l1-15M10 9v9M14 9v9',hazard:'M12 3L2 21h20L12 3zM12 9v5M12 17v1',orphan:'M3 6l5-3h12v17H3V6zm0 0h12l5-3M15 6v14M8 3v6h4V3',production:'M3 18c-2-3 1-6 4-5-1-6 6-8 8-3 4-1 6 3 5 5 4 1 3 5 0 5H4M8 15h.1M12 11h.1M15 17h.1',sale:'M2 3h3l3 13h11l3-10H6M9 20a1 1 0 1 0 0 .1M18 20a1 1 0 1 0 0 .1',quality:'M9 4H5v18h14V4h-4M9 2h6v4H9V2zM8 11l2 2 4-4M8 17l2 2 4-4',bank:'M8 4l3-2 4 6M17 8l-2 1-1-3M19 11l3 4-4 6h-5M14 18l-1 3 3 1M8 21H3l-1-7 3-4M3 11l2-1 2 3',box:'M3 6l9-4 9 4-9 5-9-5zM3 6v13l9 4 9-4V6M12 11v12',money:'M4 7c0-5 16-5 16 0s-16 5-16 0zm0 0v12c0 5 16 5 16 0V7M4 11c0 5 16 5 16 0M4 15c0 5 16 5 16 0',refresh:'M20 7a9 9 0 0 0-15-2L2 8m0-5v5h5M4 17a9 9 0 0 0 15 2l3-3m0 5v-5h-5'};
 function mount(){
@@ -348,17 +355,23 @@ const numberFormat=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}),fmt=
   // Legacy deployment: only try once per active profile until refresh.
   // Don't wait for an unavailable Apps Script action before starting the existing reads.
   const canReadSummary=d.querySelector('meta[name="waste-month-summary"]')?.content!=='off';
-  if(canReadSummary&&(force===true||unsupportedScope!==profileScope)){
+  if(canReadSummary&&force!==true&&unsupportedScope!==profileScope){
    const old=reads.peek(query,previewFor);
    if(old)render(null,month,old.graph);else render({datasets:{}},month);
    button.disabled=true;button.classList.add('is-loading');
    status.textContent=old?'แสดงยอดสรุปที่โหลดไว้ · กำลังอัปเดต':'กำลังโหลดสรุปรายเดือน';
    try{
     const snapshot=await reads.read(query,async body=>{
-     const data=await root.UnifiedApi.request({...body,refresh:force===true},endpoint,25000);
+     const data=await dashboardPreparedDeadline(()=>root.UnifiedApi.request({...body,includeNearby:true,preparedOnly:true},endpoint,3000));
+     if(data?.missing===true&&data.month===month)throw Error('SUMMARY_NOT_PREPARED');
      if(!validGraphSnapshot(data,month))throw Error('SUMMARY_INVALID');
      return data;
-    },{cacheable:v=>!v.incomplete});
+    },{cacheable:v=>validGraphSnapshot(v,v?.month),warm:(v,put)=>{
+      for(const offset of [-1,1,-2,-3]){
+       const m=shifted(month,offset), sibling=v.byMonth?.[m];
+       if(sibling&&validGraphSnapshot(sibling,m))put({action:'dashboardMonthSummary',month:m},sibling);
+      }
+     }});
     if(!inScope())return;
     if(old!==snapshot)render(null,month,snapshot.graph);
     status.textContent=(snapshot.incomplete?'ข้อมูลบางส่วน · ':'')+'สรุปข้อมูล ณ '+new Intl.DateTimeFormat('th-TH',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Bangkok'}).format(new Date(snapshot.asOf));
@@ -436,5 +449,5 @@ const numberFormat=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}),fmt=
  api.reset=()=>{root.HubDashboardExecutive?.reset(results);reads.clear();unsupportedScope='';generation++;started=false;selectedWaste=null;selectedHumus=null;selectedBank=null;bankChartMode='sale';picker.value=currentMonth();if(monthSelect&&yearSelect){monthSelect.value=picker.value.slice(5);yearSelect.value=picker.value.slice(0,4);}render({datasets:{}},picker.value);period(picker.value);button.disabled=false;button.classList.remove('is-loading');status.textContent='พร้อมอ่านข้อมูล';};
  api.activate=()=>{let profile=false;try{profile=!!root.HubSelectedProfile?.get();}catch(_){}if(!started&&profile)return load();};picker.addEventListener('change',load);button.addEventListener('click',()=>load(true));root.addEventListener('mu:data-changed',()=>{sourceChanged=true;reads.clear();started=false;generation++;button.disabled=false;button.classList.remove('is-loading');render({datasets:{}},picker.value);status.textContent='ข้อมูลเปลี่ยนแล้ว กรุณารีเฟรชเพื่ออ่านล่าสุด';});render({datasets:{}},picker.value);period(picker.value);api.activate();
 }
-const api={graphSummary,validGraphSnapshot,saleIncomeIndex,rollingMonths,humusProductionYears,smoothMonthlyPath,recycleMetric,bankYear,bankPeak,overview,bankSummary,sumMetric,selectRows,num,categories,summarize,mount,validDate,thaiDate,safePhoto,photoList,summaryText,defaultRange,rangeOf,metrics};if(typeof module==='object'&&module.exports)module.exports=api;else root.HubDashboard=api;
+const api={graphSummary,validGraphSnapshot,dashboardPreparedDeadline,saleIncomeIndex,rollingMonths,humusProductionYears,smoothMonthlyPath,recycleMetric,bankYear,bankPeak,overview,bankSummary,sumMetric,selectRows,num,categories,summarize,mount,validDate,thaiDate,safePhoto,photoList,summaryText,defaultRange,rangeOf,metrics};if(typeof module==='object'&&module.exports)module.exports=api;else root.HubDashboard=api;
 })(typeof window==='object'?window:globalThis);
