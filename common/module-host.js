@@ -12,7 +12,7 @@
       )
     );
   }
-  function create({ report, getName, openProfile }) {
+  function create({ report, getName, openProfile, afterPaint = run => run() }) {
     const $ = (id) => document.getElementById(id);
     const modules = HubConfig.modules;
     const desktop = root.matchMedia?.('(min-width: 900px)');
@@ -52,7 +52,9 @@
       frame.contentWindow.postMessage({ type: 'HUB_ACTIVATE' }, target);
     }
     // เลือกหน้าจาก hash ซ่อน iframe อื่นโดยคงแบบร่างจนผู้ใช้ยืนยันรีเซ็ต
+    let routeGeneration=0;
     function route() {
+      const generation=++routeGeneration;
       let id = location.hash.slice(1) || landing;
       if (id === HubConfig.dashboardRoute && desktop?.matches === false) id = landing;
       if (mobileApp && id === 'overview') id = landing;
@@ -86,7 +88,7 @@
       moduleBack.href = isDashboard ? '#overview' : '#forms';
       moduleBack.setAttribute('aria-label', isDashboard ? 'กลับหน้าแรก' : 'กลับหน้าแบบฟอร์ม');
       if ($('dashboard-overview')) $('dashboard-overview').hidden = !isDashboard;
-      if (isDashboard && root.HubDashboard && root.HubDashboard.activate) root.HubDashboard.activate();
+
       for (const [navId, active] of [
         ['nav-home', id === 'overview'],
         ['nav-forms', id === 'forms' || id === 'pa-work-report' || id === bankRoute || (!!selected && !isDashboard)],
@@ -97,7 +99,7 @@
         else $(navId).removeAttribute('aria-current');
       }
       for(const [key,routeId] of [['nav-report-waste','report'],['nav-report-landscape','report-landscape']]){const item=$(key);if(item){if(id===routeId)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');}}
-      if(id==='report-landscape' && root.HubLandscapeReport) root.HubLandscapeReport.enter();
+
       frames().forEach((frame) => {
         frame.hidden = true;
       });
@@ -128,7 +130,12 @@
         frame.hidden = false;
         activate(frame);
       }
-      if (id === 'report') (report.enter || report.render)(); // อ่านข้อมูลสดเมื่อเปิดรายงานหากเชื่อม Google แล้ว
+      if (isDashboard || id === 'report' || id === 'report-landscape') afterPaint(() => {
+        if (generation !== routeGeneration) return;
+        if (isDashboard) root.HubDashboard?.activate?.();
+        else if (id === 'report-landscape') root.HubLandscapeReport?.enter();
+        else (report.enter || report.render)();
+      });
     }
     for (const [id, title, path, symbol] of [...modules, ['pa-work-report', 'รายงานPA', null, 'check']]) {
       if (id === HubConfig.dashboardRoute) continue;

@@ -30,7 +30,7 @@
     // Prevent an optional group from evaluating if one of its dependencies fails.
     const files = assets.filter(a => a.groups.includes(key));
     const loaded = (async () => {
-      if (key !== 'data' && key !== 'paWork') await loadGroup('data');
+      if (['dashboard','report','landscape'].includes(key)) await loadGroup('data');
       // On a failed file, waiting for earlier assets to settle keeps retry order
       // deterministic. Built-in load/error still works on slow connections.
       const outcomes = await Promise.allSettled(files.map(a => loadScript(a.src)));
@@ -39,6 +39,12 @@
     groupLoads.set(key, loaded);
     return loaded;
   }
+  // Put the new route on screen before heavy rendering or a data read.
+  function afterPaint(run) {
+    if (document.hidden || !window.requestAnimationFrame) return setTimeout(run,0);
+    requestAnimationFrame(()=>requestAnimationFrame(run));
+  }
+  window.HubEnsurePaPdf = () => loadGroup('data');
   let report, host, mountedDashboard = false;
   const preparing = new Map();
   const specs = {
@@ -83,7 +89,7 @@
       }
       placeholder?.remove();
     }
-    const task = loadGroup(key).then(() => {
+    const task = new Promise(resolve=>afterPaint(resolve)).then(()=>loadGroup(key)).then(() => {
       restore();
       const active = area()?.[0] === key;
       if (key === 'report') {
@@ -127,11 +133,15 @@
     report: reportBridge,
     getName: profile.getName,
     openProfile: profile.open,
+    afterPaint,
   });
   function showRequested() {
     if (area()?.[0] === 'dashboard' && window.HubDashboard?.mount && !mountedDashboard) {
-      window.HubDashboard.mount();
-      mountedDashboard = true;
+      afterPaint(()=>{
+        if (area()?.[0]!=='dashboard'||mountedDashboard)return;
+        window.HubDashboard.mount();
+        mountedDashboard = true;
+      });
     } else prepare();
   }
   window.addEventListener('hashchange', showRequested);
