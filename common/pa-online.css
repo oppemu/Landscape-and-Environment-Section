@@ -255,3 +255,12 @@
 #pa-layout .pa-paper-personal-source .pa-proof:not([data-count="0"]) {flex-direction:row;flex-wrap:wrap;align-items:start;justify-content:center}
 #pa-layout .pa-paper-personal-source .pa-proof-item {width:min(100%,29cqw)}
 #pa-layout .pa-paper-personal-source .pa-proof-item img {height:auto;max-height:22cqw}
+
+@media screen {
+  #pa-layout #pa-layout-bulk{grid-column:1/-1;grid-row:4;justify-self:end;min-height:44px;margin:0}
+  #pa-layout #pa-layout-bulk-status:not([hidden]){grid-column:1/-1;grid-row:5;margin:0;font-size:.92rem;overflow-wrap:anywhere}
+}
+@media screen and (max-width:640px){
+  #pa-layout #pa-layout-bulk{grid-row:6;width:100%}
+  #pa-layout #pa-layout-bulk-status:not([hidden]){grid-row:7}
+}

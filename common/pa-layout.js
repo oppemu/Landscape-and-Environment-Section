@@ -75,11 +75,12 @@
     return Array.isArray(widths)&&widths.length===3&&widths.every(x=>Number.isFinite(x)&&x>=8&&x<=75)&&
       Math.abs(widths.reduce((a,b)=>a+b,0)-100)<=.5?widths:[33,51,16];
   }
-  function renderPages(definitions,template=null,evidenceByTopic=null,preparedWork=null){
-    mount.paPdfSnapshot=null;
-    mount.dataset.documentMonth=(template?._renderPeriod||reportPeriod()).month;
-    mount.dataset.renderedOwner=template?.name||'';
-    mount.dataset.renderedFormat=template?.name&&personalReports?.get(template.name)?.pages===definitions?'personal':'public';
+  function renderPages(definitions,template=null,evidenceByTopic=null,preparedWork=null,target=mount){
+    let paperIdentity;
+    target.paPdfSnapshot=null;
+    target.dataset.documentMonth=(template?._renderPeriod||reportPeriod()).month;
+    target.dataset.renderedOwner=template?.name||'';
+    target.dataset.renderedFormat=template?.name&&personalReports?.get(template.name)?.pages===definitions?'personal':'public';
     const pages=document.createDocumentFragment();
     const paperForm=template?.paperForm;
     const nirReport=Boolean(paperForm&&template.name.normalize('NFC').trim().replace(/\s+/g,' ')==='นิรมล กมลยชาติ');
@@ -113,7 +114,7 @@
         }
       }
     }
-    mount.dataset.paUnmatchedPhotos=String(omittedPhotoCount);
+    target.dataset.paUnmatchedPhotos=String(omittedPhotoCount);
     // Text uses the same numbered task routing as its photos, never a separate UI box.
     const matchingText=(rows,item)=>rows.some(r=>r.description.trim()===item.caption?.trim()&&r.workDate===item.workDate);
     const photosOnly=new Map();
@@ -151,34 +152,28 @@
     }
     const layout=nirReport?mainLayout:[...mainLayout,...window.PaPagination.sourceEvidenceAppendix(photosOnly,mainLayout.length)];
     layout.forEach(({rows,widths,topic,continuation,photos,captionOnly,evidence,number,appendix},i)=>{
-    const page=node('article',{class:'pa-paper'+(paperForm?' pa-paper-personal-source':''),'aria-label':'หน้า '+number,'data-topic':topic||'', 'data-continuation':String(Boolean(continuation))});
-    if(i===0&&paperForm){
+    const page=node('article',{class:'pa-paper'+(paperForm&&!(i===0&&nirReport)?' pa-paper-personal-source':''),'aria-label':'หน้า '+number,'data-topic':topic||'', 'data-continuation':String(Boolean(continuation))});
+    if(i===0&&nirReport)page.classList.add('pa-nir-first-page');
+    if(i===0&&paperForm&&!nirReport){
       const heading=node('div',{class:'pa-source-cover'});
-      const nirCover=nirReport;
       heading.append(node('div',{class:'pa-source-annex'},'เอกสารแนบท้าย 2'),node('h3',{class:'pa-paper-title'},'แบบติดตามผลการปฏิบัติงาน'),node('p',{class:'pa-paper-period'},(template?._renderPeriod||reportPeriod()).label.replace('ประจำเดือน','รอบการประเมินเดือน')),
         node('strong',{},'ส่วนที่ 1 ข้อมูลของผู้รับการประเมิน'));
-      identity=node('div',{class:'pa-paper-name'},'ชื่อผู้รับการประเมิน: '+template.name);
-      identity.dataset.sourceName=paperForm.fullName;
+      paperIdentity=node('div',{class:'pa-paper-name'},'ชื่อผู้รับการประเมิน: '+template.name);
+      paperIdentity.dataset.sourceName=paperForm.fullName;
       const fields=node('div',{class:'pa-source-identity'});
-      if(nirCover){
-        page.classList.add('pa-nir-first-page');
-        const logo=node('img',{class:'pa-paper-logo',src:'assets/report-reference/logo-MU_blackwhite.png',alt:'ตรามหาวิทยาลัยมหิดล',loading:'eager'});
-        logo.style.cssText='position:static;display:block;width:6.4%;height:auto;margin:0 auto 3px;transform:none';
-        heading.children[0].after(logo);
-        identity.textContent='ชื่อผู้รับการประเมิน: '+paperForm.fullName;
-        identity.style.cssText='text-align:center;padding:0;margin:0 0 4px;font-weight:700';
-        heading.children[3].after(identity);
-      }else fields.append(identity);
+      fields.append(paperIdentity);
       fields.append(node('div',{},'ตำแหน่ง '+paperForm.position),node('div',{},'สังกัดภาควิชา '+paperForm.unit),node('div',{},'คณะ / เทียบเท่า '+paperForm.division));
       heading.append(fields);
-      if(!nirCover)heading.append(node('p',{class:'pa-source-guide'},'ส่วนที่ 2 รายงานความก้าวหน้าผลการปฏิบัติงานตามข้อตกลงการปฏิบัติงาน : ให้ผู้รับการประเมินรายงานความก้าวหน้าของภาระงานที่ทำข้อตกลงการปฏิบัติงาน โดยเทียบกับตัวชี้วัดเป้าหมายผลสำเร็จของภาระงานตามเกณฑ์การประเมิน หากมีปัญหา/อุปสรรคให้ระบุรายละเอียด พร้อมให้ผู้รับการประเมินและผู้บังคับบัญชาชั้นต้นลงลายมือชื่อไว้ด้วย'));
+      heading.append(node('p',{class:'pa-source-guide'},'ส่วนที่ 2 รายงานความก้าวหน้าผลการปฏิบัติงานตามข้อตกลงการปฏิบัติงาน : ให้ผู้รับการประเมินรายงานความก้าวหน้าของภาระงานที่ทำข้อตกลงการปฏิบัติงาน โดยเทียบกับตัวชี้วัดเป้าหมายผลสำเร็จของภาระงานตามเกณฑ์การประเมิน หากมีปัญหา/อุปสรรคให้ระบุรายละเอียด พร้อมให้ผู้รับการประเมินและผู้บังคับบัญชาชั้นต้นลงลายมือชื่อไว้ด้วย'));
       page.append(heading);
     }else if(i===0){
-      identity=node('div',{class:'pa-paper-name'},'ชื่อผู้รับการประเมิน: ____________________');
+      paperIdentity=node('div',{class:'pa-paper-name'},'ชื่อผู้รับการประเมิน: ____________________');
       page.append(node('img',{class:'pa-paper-logo',src:'assets/report-reference/logo-MU_blackwhite.png',alt:'ตรามหาวิทยาลัยมหิดล'}));
       const cover=node('div',{class:'pa-paper-cover-line'});
       cover.append(node('h3',{class:'pa-paper-title'},template?.title||'รายงานความก้าวหน้าการปฏิบัติงาน'),node('span',{class:'pa-paper-period'},(template?._renderPeriod||reportPeriod()).label));
-      page.append(cover,identity);
+      if(nirReport)paperIdentity.dataset.sourceName=paperForm.fullName;
+      if(nirReport)paperIdentity.textContent='ชื่อผู้รับการประเมิน: '+paperForm.fullName;
+      page.append(cover,paperIdentity);
     }
     if(appendix)page.append(node('h3',{class:'pa-paper-title'},'ภาคผนวกภาพหลักฐาน'));
     const cols=node('colgroup');
@@ -263,10 +258,13 @@
       }
       last.querySelector('.pa-paper-foot').before(signatures);
     }
-    mount.replaceChildren(pages);
+    if(paperIdentity&&template?.name&&!paperIdentity.dataset.sourceName)paperIdentity.textContent='ชื่อผู้รับการประเมิน: '+template.name;
+    target.replaceChildren(pages);
+    if(target!==mount)return;
+    identity=paperIdentity;
     if(template?.name&&!template?.paperForm?.position)loadSignerPosition(template.name);
-    window.PaDraft?.activate(mount,template?.name?template.name+"|"+mount.dataset.documentMonth:"");
-    mount.closest('.pa-paper-view')?.setAttribute('aria-label','ตัวอย่างแบบรายงาน PA '+layout.length+' หน้า');
+    window.PaDraft?.activate(mount,template?.name?template.name+"|"+target.dataset.documentMonth:"");
+    target.closest('.pa-paper-view')?.setAttribute('aria-label','ตัวอย่างแบบรายงาน PA '+layout.length+' หน้า');
   }
 
   const options=document.getElementById('pa-layout-options');
@@ -319,9 +317,7 @@
   const status=document.getElementById('pa-template-status'), download=document.getElementById('pa-layout-download');
   const printButton=document.getElementById('pa-layout-print');
   let personalReports=null,personalPending=null,personalRetryAfter=0;
-  function loadPersonalReports(){
-    if(!publicOrigin||location.hash!=='#pa-online'||personalReports||personalPending||Date.now()<personalRetryAfter||typeof window.UnifiedApi?.request!=='function')return;
-    personalPending=window.UnifiedApi.request({action:'paPersonalBlankReportCatalog'}).then(data=>{
+  function decodePersonalCatalog(data){
       if(data?.version!==2||!Array.isArray(data.items)||data.items.length>7)throw Error('Invalid PA report catalog');
       const entries=new Map();for(const item of data.items){
         if(!safeName(item?.name)||/[<>]/u.test(item.name)||entries.has(item.name)||typeof item.reporting!=='boolean'||!Array.isArray(item.topics)||!item.topics.length||item.topics.length>60)throw Error('Invalid PA profile');
@@ -350,6 +346,12 @@
         }
         entries.set(item.name,{pages,reporting:item.reporting,paperForm});
       }
+    return entries;
+  }
+  function loadPersonalReports(){
+    if(!publicOrigin||location.hash!=='#pa-online'||personalReports||personalPending||Date.now()<personalRetryAfter||typeof window.UnifiedApi?.request!=='function')return;
+    personalPending=window.UnifiedApi.request({action:'paPersonalBlankReportCatalog'}).then(data=>{
+      const entries=decodePersonalCatalog(data);
       personalReports=entries;
       if(location.hash==='#pa-online'){
         if(selectedName&&entries.has(selectedName)&&!personalReportsPreviouslyRendered())void selectTemplate(selectedName);
@@ -727,6 +729,96 @@
       setAvailability(false,'ยังยืนยันรูปของเดือนนี้ไม่ได้ กรุณาเลือกชื่อหรือเดือนอีกครั้งก่อนบันทึก PDF');
     }
   }
+  const bulkButton=document.getElementById('pa-layout-bulk');
+  if(publicOrigin&&bulkButton){
+    let running=false;
+    bulkButton.addEventListener('click',async()=>{
+      if(running||location.hash!=='#pa-online')return;
+      const period=window.PaEvidence.periodFor(viewPeriod.value), output=document.getElementById('pa-layout-bulk-status');
+      if(!period||!output||!window.PaBulk||!window.PaLayoutPdf)return;
+      running=true;bulkButton.disabled=true;
+      const api=window.UnifiedApi, endpoint=api?.endpoint?.(), profile=paProfileName();
+      let stopped=false;
+      const stop=()=>{stopped=true;};
+      const current=()=>!stopped&&location.hash==='#pa-online'&&viewPeriod.value===period.month&&api?.endpoint?.()===endpoint&&paProfileName()===profile;
+      const state=message=>{output.hidden=false;output.textContent=message;};
+      window.addEventListener('hashchange',stop);
+      window.addEventListener('pagehide',stop);
+      window.addEventListener('mu:profile-changed',stop);
+      viewPeriod.addEventListener('change',stop);
+      clearTimeout(warmTimer);
+      try{
+        if(!endpoint)throw Error('PA bulk connection unavailable');
+        state('กำลังตรวจสิทธิ์บัญชีมหิดลและเตรียมรายชื่อ…');
+        // Do not start a bulk job using anonymous templates or a stale authorization.
+        const authorized=decodePersonalCatalog(await api.request({action:'paPersonalBlankReportCatalog'},endpoint,20000));
+        if(!authorized.size)throw Object.assign(Error('PA bulk viewer not verified'),{code:'PA_BULK_AUTH'});
+        if(catalogFailed)catalogFailed=false;
+        loadPublicCatalog();
+        await catalogPending;
+        if(!current())return;
+        if(!publicCatalog)throw Error('PA bulk catalog unavailable');
+        const scope=new Map(publicCatalog);
+        for(const [person,template] of authorized)scope.set(person,template.pages);
+        const people=[...scope.keys()].sort((a,b)=>a.localeCompare(b,'th'));
+        const pdf=await window.PaLayoutPdf.prepare();
+        const zip=window.PaBulk.archive(), summary=[], problems=[];
+        let success=0;
+        for(const [i,person] of people.entries()){
+          if(!current())return;
+          state('กำลังทำ PDF '+(i+1)+'/'+people.length+' · '+person);
+          const pages=scope.get(person), template=authorized.get(person), target=node('div');
+          try{
+            let media={photos:new Map(),count:0,complete:true}, work=null, notLinked=false;
+            if(template?.reporting!==false){
+              const fetchText=api.request({action:'paWorkReportPhotoMedia',selectedName:person,month:period.month,
+                photoPageVersion:2,includeWorkDetails:true,preparedTextOnly:true},endpoint,20000).then(raw=>window.PaEvidence.preparedWork(raw,{month:period.month,displayName:person,pages})).catch(()=>null);
+              try{media=await requestEvidence(api,'bulk:'+i+':'+period.month,person,period.month,endpoint,pages,current);}
+              catch(error){
+                if(error?.code!=='PA_WORK_NOT_FOUND'||template?.reporting===true)throw error;
+                notLinked=true;
+              }
+              work=await fetchText;
+              if(!current())return;
+              if(!media.complete)throw Error('PA bulk images incomplete');
+            }else notLinked=true;
+            renderPages(pages,{name:person,pages,_renderPeriod:period,paperForm:template?.paperForm},media.photos,work,target);
+            if(Number(target.dataset.paUnmatchedPhotos)>0)throw Error('PA bulk images not mapped');
+            if(!media.count&&!work?.size){
+              const cover=target.querySelector('.pa-paper-name');
+              cover?.after(node('p',{class:'pa-paper-template-notice'},notLinked?'แบบรายงานเปล่า · ยังไม่มีข้อมูลที่ผูกกับชื่อนี้':'แบบรายงานเปล่า · ไม่มีข้อมูลเดือนที่เลือก'));
+            }
+            const bytes=await pdf.make(target);
+            if(!current())return;
+            zip.add(window.PaBulk.pdfName(person,period.label),bytes);
+            success++;
+            summary.push(person+' : '+(media.count||work?.size?'รายงาน'+(media.count?' ('+media.count+' รูป)':''):'แบบรายงานเปล่า'));
+          }catch(error){
+            if(!current())return;
+            if(['ACCESS_DENIED','UNAUTHENTICATED','PA_WORK_PHOTOS_UNAVAILABLE','CONFIG_CHANGED','PA_BULK_LIMIT'].includes(error?.code))throw error;
+            problems.push(person+' : เปิดข้อมูลหรือจัดทำ PDF ไม่ครบ กรุณาเปิดรายงานรายคน');
+          }finally{target.replaceChildren();}
+        }
+        if(!current())return;
+        if(!success){state('ยังไม่สามารถสร้าง PDF ได้เลยในเดือนนี้ กรุณาลองใหม่');return;}
+        if(problems.length)zip.add('รายการที่ไม่ได้รวมใน ZIP.txt',new TextEncoder().encode('\uFEFF'+problems.join('\r\n')));
+        zip.add('รายการไฟล์ PA.txt',new TextEncoder().encode('\uFEFF'+period.label+'\r\n'+summary.join('\r\n')));
+        if(!current())return;
+        window.PaBulk.download(zip.finish(),window.PaBulk.zipName(period.label));
+        state('ดาวน์โหลดแล้ว '+success+'/'+people.length+' ไฟล์'+(problems.length?' · เปิดรายการที่ไม่ได้รวมใน ZIP เพื่อตรวจสอบ':''));
+      }catch(error){
+        if(current()) state(error?.code==='PA_BULK_LIMIT'?'ชุดรายงานใหญ่เกินขนาดที่อุปกรณ์รองรับ กรุณาดาวน์โหลดรายคน':
+          ['ACCESS_DENIED','UNAUTHENTICATED','PA_WORK_PHOTOS_UNAVAILABLE','PA_BULK_AUTH'].includes(error?.code)?'กรุณาลงชื่อด้วยบัญชีมหิดลก่อนดาวน์โหลดทั้งหมด':'ดาวน์โหลด PA ทั้งหมดไม่สำเร็จ กรุณาลองใหม่');
+      }finally{
+        window.removeEventListener('hashchange',stop);
+        window.removeEventListener('pagehide',stop);
+        window.removeEventListener('mu:profile-changed',stop);
+        viewPeriod.removeEventListener('change',stop);
+        if(!current())state('ยกเลิกการดาวน์โหลดชุดเดิมแล้ว');
+        running=false;bulkButton.disabled=false;
+      }
+    });
+  }else if(bulkButton){bulkButton.hidden=true;}
   let defaultOwnerGeneration=0,ownerManuallyPicked=false,lastPaProfile='';
   const paProfileName=()=>{
     const value=window.HubSelectedProfile?.get?.()?.name;
