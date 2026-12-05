@@ -7,6 +7,7 @@
   const modules = [
     ['general', 'ขยะทั่วไป · เทศบาล', 'general/index.html', 'report'],
     ['food', 'เก็บเศษอาหาร', 'food/index.html?v=20261130-food-coworkers', 'bowl'],
+    ['waste-point-cleaning', 'ตรวจสภาพและทำความสะอาดจุดพักขยะ', 'waste-point-cleaning/index.html?v=20261206-staff', 'check'],
     ['fresh', 'รับพืชสด', 'fresh/index.html', 'leaf'],
     ['humusquality', 'ผลิตฮิวมัส', 'humusquality/index.html', 'check'],
     ['sale', 'จำหน่ายผลผลิต', 'sale/index.html', 'bag'],
