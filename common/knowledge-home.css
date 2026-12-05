@@ -100,3 +100,82 @@
 .lh-board h2{margin:0 0 12px;font-size:clamp(23px,3vw,34px);color:var(--lh-ink)}.lh-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.lh-card{padding:18px;border:1px solid #d3e3d4;border-radius:16px;background:#f9fcf9;min-width:0;overflow-wrap:anywhere}.lh-card h3{margin:7px 0;font-size:1.12rem;color:var(--lh-ink)}.lh-card p{margin:0 0 12px;color:#416251;line-height:1.55}.lh-card-link{color:#215840;font-weight:700}.lh-news button:focus-visible,.lh-news a:focus-visible{outline:3px solid #dca641;outline-offset:3px}
 @media(max-width:760px){.lh-hero{grid-template-columns:1fr;min-height:0}.lh-media{min-height:0;aspect-ratio:16/9}.lh-grid{grid-template-columns:1fr}.lh-copy{padding:22px}.lh-desktop{display:none!important}}
 @media(prefers-reduced-motion:reduce){.lh-media img{animation:none}}
+
+/* Compact form shortcuts: the existing links, labels and icons remain unchanged. */
+@media screen {
+  #forms-view #cards.cards {
+    grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(84px,auto);
+    gap:14px;padding:4px 0 24px;
+  }
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)) {
+    --shortcut-ink:#175941;--shortcut-wash:#e4f2e9;
+    display:grid;grid-template-columns:44px minmax(0,1fr) 28px;grid-template-rows:1fr;
+    align-items:center;justify-items:stretch;text-align:start;gap:13px;
+    min-height:84px;min-width:0;margin:0;padding:13px 15px;box-sizing:border-box;
+    border:1px solid #dce8e1;border-radius:16px;color:#17382e!important;
+    background:#fff!important;box-shadow:0 2px 5px #17382e09;
+    text-decoration:none;animation:none;
+    transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease;
+    -webkit-tap-highlight-color:#dbeee2;
+  }
+  #forms-view #cards a.card:is([href="#fresh"],[href="#humusquality"],[href="#sale"]) {
+    --shortcut-ink:#476324;--shortcut-wash:#eef3df;
+  }
+  #forms-view #cards a.card:is([href="#inventory"],[href="#landscape-daily"],[href="#incident"],[href="#pa-work-report"],[href="#bank-import"]) {
+    --shortcut-ink:#205a65;--shortcut-wash:#e5f1f2;
+  }
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card))::after {content:none;animation:none}
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)) .card-icon {
+    display:grid;place-items:center;grid-column:1;grid-row:1;
+    width:44px;height:44px;min-height:0;max-width:none;aspect-ratio:1;margin:0;
+    background:var(--shortcut-wash);color:var(--shortcut-ink);border:0;border-radius:12px;
+    box-shadow:none;transform:none;
+  }
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)) .card-icon svg {
+    width:23px;height:23px;stroke-width:1.85;
+  }
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)) .kc-card-copy {
+    display:block;grid-column:2;grid-row:1;min-width:0;
+  }
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)) h3 {
+    grid-column:2;grid-row:1;min-width:0;max-width:none;margin:0;
+    color:#17382e!important;font-size:clamp(15px,1.18vw,17px);line-height:1.35;
+    font-weight:650;overflow-wrap:anywhere;word-break:normal;
+  }
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)) .card-arrow {
+    display:grid;place-items:center;grid-column:3;grid-row:1;align-self:center;justify-self:end;
+    width:28px;height:28px;margin:0;color:#426a5c;background:#f0f5f2;border-radius:50%;
+  }
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)) .card-arrow svg {width:15px;height:15px}
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)):focus-visible {
+    outline:2px solid #227653;outline-offset:2px;border-color:#77a992;
+  }
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)):active {
+    background:#e9f4ed!important;border-color:#83b59b;transform:none!important;
+    box-shadow:inset 0 1px 3px #17382e12;
+  }
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)):is(:hover,:focus-visible) .card-icon {transform:none}
+}
+@media screen and (hover:hover) {
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)):hover {
+    background:#f7fbf8!important;border-color:#9bc1ad;transform:none;
+    box-shadow:0 4px 12px #17382e12;
+  }
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)):hover .card-arrow {
+    color:var(--shortcut-ink);background:var(--shortcut-wash);
+  }
+}
+@media screen and (max-width:1150px) {
+  #forms-view #cards.cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:630px) {
+  #forms-view #cards.cards {grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(68px,auto);gap:9px}
+  #forms-view #cards a.card:is(.kc-card,:not(.kc-card)) {
+    min-height:68px;gap:11px;padding:10px 12px;border-radius:14px;
+  }
+}
+@media screen and (min-width:900px) {
+  .app-shell:has(#forms-view:not([hidden])) #main {
+    padding-inline-start:calc(var(--eco-rail-width,76px) - 76px + clamp(16px,2.4vw,38px));
+  }
+}
