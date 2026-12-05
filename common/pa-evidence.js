@@ -75,13 +75,36 @@
     return evidence;
   }
 
+  function preparedWork(raw,{month,displayName,pages}){
+    if(raw?.ok!==true||raw.version!==3||raw.prepared!==true||raw.month!==month||
+      !text(displayName)||text(raw.displayName)!==text(displayName)||!Array.isArray(raw.items)||raw.items.length>250)return null;
+    const {keys,parent,rendered,bound}=sourceIndex(pages), out=new Map();
+    for(const r of raw.items){
+      if(!r||typeof r.workDate!=='string'||!/^20\d{2}-\d{2}-\d{2}$/.test(r.workDate)||r.workDate.slice(0,7)!==month||
+         !Number.isFinite(Date.parse(r.workDate+'T00:00:00Z'))||!validKey(r.assignmentKey)||
+         !['topic','assigned-work'].includes(r.placement)||typeof r.topicCode!=='string'||!/^\d+(?:\.\d+)*$/.test(digits(r.topicCode))||
+         typeof r.assignmentLabel!=='string'||!text(r.assignmentLabel)||r.assignmentLabel.length>300||
+         typeof r.workDetails!=='string'||!r.workDetails.trim()||r.workDetails.length>5000)return null;
+      const code=digits(r.topicCode), label=topicLabel(r.assignmentLabel), candidates=keys.get(code)||[];
+      const exact=bound.has(r.assignmentKey)&&topicLabel(bound.get(r.assignmentKey))===label?'report:'+r.assignmentKey:null;
+      const route=exact||(r.placement==='assigned-work'
+        ?parent.length===1&&parent[0].code===code&&label===topicLabel(parent[0].line.text)?'assigned:'+code:null
+        :!bound.size&&rendered.has(code)&&candidates.length===1&&candidates[0]===label?code:null)||'source:'+r.assignmentKey;
+      const item={metadataOnly:true,description:r.workDetails,assignmentLabel:r.assignmentLabel,workDate:r.workDate};
+      const old=out.get(route)||[];
+      if(old.some(x=>x.assignmentLabel!==item.assignmentLabel))return null;
+      out.set(route,[...old,item]);
+    }
+    return out;
+  }
+
   function groupPhotoMedia(response,{month,displayName,pages}){
     if(!months.test(month)||![1,2].includes(response?.version)||response.ok!==true||
        response.month!==month||text(response.displayName)!==text(displayName)||
        !text(displayName)||!Array.isArray(response.items)||response.items.length>24||
        typeof response.complete!=='boolean')throw Error('PA photo envelope');
     const {keys,parent,rendered,bound}=sourceIndex(pages), photos=new Map();
-    let count=0,total=0;
+    let count=0,total=0,complete=response.complete;
     for(const row of response.items){
       if(typeof row?.topicCode!=='string'||typeof row.assignmentLabel!=='string'||!validKey(row.assignmentKey)||
          typeof row.workDate!=='string'||!/^20\d{2}-\d{2}-\d{2}$/.test(row.workDate)||row.workDate.slice(0,7)!==month||
@@ -95,23 +118,24 @@
       // If an older template has no matching row, keep the source heading in a separate appendix.
       const approvedPlacement=['topic','assigned-work'].includes(row.placement);
       if(!approvedPlacement||!/^([1-9]\d*)(?:\.\d+)*$/.test(code)||!label||row.assignmentLabel.length>300)throw Error('PA photo topic mismatch');
-      if(bound.has(row.assignmentKey)&&!matched)throw Error('PA photo assignment mismatch');
+      if(bound.has(row.assignmentKey)&&!matched&&response.version!==2)throw Error('PA photo assignment mismatch');
       const dest=matched||(response.version===2?'source:'+row.assignmentKey:null);
       if(!dest)throw Error('PA photo topic mismatch');
       if(row.workDetails!==undefined&&(typeof row.workDetails!=='string'||row.workDetails.length>5000))throw Error('PA work details');
       const caption=typeof row.workDetails==='string'?row.workDetails.trim():'';
-      const images=row.photos.map((photo,index)=>{
-        const src=safeImage(photo);
+      const images=[];
+      for(const photo of row.photos){
+        let src;try{src=safeImage(photo);}catch(_){complete=false;continue;}
         const bytes=photo.data.length/4*3-(photo.data.endsWith('==')?2:photo.data.endsWith('=')?1:0);
-        if(++count>3||bytes>2000000||(total+=bytes)>6000000)throw Error('PA photo limit');
-        return {src,workDate:row.workDate,caption:index===0?caption:'',assignmentLabel:row.assignmentLabel};
-      });
-      photos.set(dest,[...(photos.get(dest)||[]),...images]);
+        if(count+1>3||bytes>2000000||total+bytes>6000000)throw Error('PA photo limit');
+        total+=bytes;count++;images.push({src,workDate:row.workDate,caption:images.length===0?caption:'',assignmentLabel:row.assignmentLabel});
+      }
+      if(images.length)photos.set(dest,[...(photos.get(dest)||[]),...images]);
     }
-    return {photos,count,complete:response.complete};
+    return {photos,count,complete};
   }
 
-  async function monthlyPhotoMedia(fetchPage,{month,displayName,pages,continueLoading=()=>true}){
+  async function monthlyPhotoMedia(fetchPage,{month,displayName,pages,continueLoading=()=>true,onBatch=()=>{}}){
     const photos=new Map();
     const headings=new Map();
     let offset=0,snapshot=null,count=0,reportCount=null,complete=true,chars=0;
@@ -136,6 +160,8 @@
         headings.set(key,label);
         const dst=photos.get(key)||[];dst.push(...images);photos.set(key,dst);
       }
+      // Only deliver slices whose owner, month, offset, and snapshot were verified.
+      if(raw.nextOffset!==null&&typeof onBatch==='function')onBatch(result);
       if(raw.nextOffset===null)return {photos,count,complete};
       offset=raw.nextOffset;
     }
@@ -153,6 +179,6 @@
       return {drivePreview:photo.href.slice(0,-4)+'preview',driveViewer:photo.href,reportId:report.reportId};
     });
   }
-  if(typeof module!=='undefined')module.exports={period,periodFor,group,previewLinks,groupPhotoMedia,monthlyPhotoMedia};
-  else window.PaEvidence=Object.freeze({period,periodFor,group,previewLinks,groupPhotoMedia,monthlyPhotoMedia});
+  if(typeof module!=='undefined')module.exports={period,periodFor,group,previewLinks,groupPhotoMedia,monthlyPhotoMedia,preparedWork};
+  else window.PaEvidence=Object.freeze({period,periodFor,group,previewLinks,groupPhotoMedia,monthlyPhotoMedia,preparedWork});
 })();

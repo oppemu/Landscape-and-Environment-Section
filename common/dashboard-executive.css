@@ -68,3 +68,81 @@
 #dashboard-results.mu-executive .insight-card .insight-next{margin-top:6px;color:#235b4b}
 @media(max-width:900px){#dashboard-results.mu-executive .insight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:660px){#dashboard-results.mu-executive .insight-grid{grid-template-columns:1fr}}
+
+/* Keep report frames aligned when selecting a different month or loading a chart. */
+#dashboard-results.mu-executive :is(.kpis,.tiles,.panels,.insight-grid){align-items:stretch}
+#dashboard-results.mu-executive .kpis .kpi{
+  display:flex;flex-direction:column;justify-content:space-between;min-width:0;min-block-size:68px;line-height:1.4
+}
+#dashboard-results.mu-executive .kpi strong{line-height:1.25;min-block-size:2.5em}
+#dashboard-results.mu-executive .kpi strong small{white-space:nowrap}
+#dashboard-results.mu-executive .tiles{grid-auto-rows:1fr}
+#dashboard-results.mu-executive .panel{min-block-size:0}
+#dashboard-results.mu-executive .chart{aspect-ratio:359/147}
+#dashboard-results.mu-executive :is(.tiles > .panel:first-child,.panels > .panel) > .sub:nth-child(3),
+#dashboard-results.mu-executive #mu-dash-bank > .panel > .sub:nth-child(4){
+  display:grid;place-items:center;aspect-ratio:359/147;margin:0 0 19px
+}
+#dashboard-results.mu-executive .key{min-block-size:16px;line-height:16px}
+#dashboard-results.mu-executive .panel>.sub{line-height:16px}
+#dashboard-results.mu-executive #mu-dash-bank > .panel > .sub:nth-last-child(2){min-block-size:2lh}
+#dashboard-results.mu-executive #mu-dash-bank > .panel > .sub:last-child{min-block-size:5lh}
+#dashboard-results.mu-executive .bar-row{
+  grid-template-columns:minmax(0,7fr) minmax(28px,8fr) minmax(66px,5fr)
+}
+#dashboard-results.mu-executive .bar-num{min-width:0;overflow-wrap:anywhere}
+
+#dashboard-overview.mu-executive-shell #dashboard-status{
+  display:block;min-block-size:2.8em;line-height:1.4
+}
+#dashboard-overview.mu-executive-shell #dashboard-refresh{
+  position:relative;transform:none
+}
+#dashboard-overview.mu-executive-shell #dashboard-refresh.is-loading > span{visibility:hidden}
+#dashboard-overview.mu-executive-shell #dashboard-refresh.is-loading::before{
+  position:absolute;inset-inline-start:calc(.5em + 3px);inset-block-start:calc(50% - 7px);margin:0
+}
+
+@media(min-width:661px){
+  #dashboard-results.mu-executive .panels{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:1191px){
+  #dashboard-results.mu-executive .bottom{grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:7px}
+  @supports(grid-template-columns:subgrid){
+    #dashboard-results.mu-executive .bottom{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #dashboard-results.mu-executive .bottom > section{
+      display:grid;grid-template-columns:subgrid;grid-template-rows:subgrid;grid-row:span 3;row-gap:0
+    }
+    #dashboard-results.mu-executive #mu-dash-humus{grid-column:span 2}
+    #dashboard-results.mu-executive #mu-dash-humus > *{grid-column:1/-1}
+    #dashboard-results.mu-executive #mu-dash-humus > .panels{grid-template-columns:subgrid}
+  }
+}
+@media(max-width:660px){
+  #dashboard-results.mu-executive .panels{grid-auto-rows:1fr}
+}
+
+/* Keep analysis accessible without adding/removing entire rows above the charts. */
+#dashboard-results.mu-executive .insight-grid{
+  --insight-columns:3;
+  grid-template-columns:none;
+  grid-auto-flow:column;
+  grid-auto-columns:calc((100% - (var(--insight-columns) - 1) * 8px) / var(--insight-columns));
+  align-self:start;
+  align-content:start;
+  grid-template-rows:minmax(min-content,1fr);
+  block-size:184px;
+  padding-block-end:6px;
+  overflow:auto;
+  overscroll-behavior-inline:contain;
+  scrollbar-width:thin
+}
+#dashboard-results.mu-executive .insight-card{min-block-size:100%;align-content:start}
+#dashboard-results.mu-executive .insight-grid>.sub{grid-column:auto}
+#dashboard-results.mu-executive .insight-grid:focus-visible{outline:3px solid #e3a923;outline-offset:2px}
+@media(max-width:900px){
+  #dashboard-results.mu-executive .insight-grid{--insight-columns:2}
+}
+@media(max-width:660px){
+  #dashboard-results.mu-executive .insight-grid{grid-auto-columns:calc(100% - 20px);block-size:171px}
+}
