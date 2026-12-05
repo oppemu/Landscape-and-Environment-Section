@@ -107,19 +107,13 @@ function getWorker(){
   }} catch (_) {}
   return '';
 }
-const paContexts=[
- ['','เลือกตามลักษณะงาน (ไม่บังคับ)'],['nursery','ผลิต/เพาะชำพันธุ์ไม้ MU GARDEN'],['garden','ดูแลเรือนเพาะชำ/ไม้กระถาง MU GARDEN/สวนแนวตั้ง'],
- ['staff','ดูแลพื้นที่โดยเจ้าหน้าที่'],['contractor','ผู้รับจ้างดูแลสวนส่วนกลาง'],['trees','รุกขกรรมต้นไม้ใหญ่พื้นที่ส่วนกลาง'],
- ['contractor-trees','รุกขกรรมต้นไม้ใหญ่ของผู้รับจ้าง'],['ceremony','จัดต้นไม้สำหรับงานพิธี'],['assigned','งานที่ได้รับมอบหมาย/ขอกำลังช่วยงาน'],
- ['central','กิจกรรมส่วนกลางของกองหรือมหาวิทยาลัย']
-];
 const paNormalize=s=>String(s??'').normalize('NFKC').trim().replace(/\s+/gu,' ');
 let paRoster=null,paLoading=null,paEndpoint=null;
 const paSelections=all.map((panel,i)=>{
   const n=i+1, wrap=document.createElement('div');
-  wrap.className='field-row';
+  wrap.className='pa-coworker-field';
   wrap.style.marginTop='12px';
-  wrap.innerHTML='<div class="group"><label for="pa-context-'+n+'" class="lbl">บริบทงานสำหรับ PA</label><select id="pa-context-'+n+'">'+paContexts.map(([key,name])=>'<option value="'+key+'">'+escapeHtml(name)+'</option>').join('')+'</select></div>'+
+  wrap.innerHTML=
     '<details class="group card"><summary>เลือกผู้ทำงานร่วม</summary><div class="pad"><label class="lbl" for="pa-coworker-search-'+n+'">ค้นหาชื่อผู้ทำงานร่วม</label><input type="text" id="pa-coworker-search-'+n+'" autocomplete="off"><div class="options" style="margin-top:8px;max-height:16em;overflow:auto"></div><p role="status"></p><button type="button" class="subtle" hidden>ลองโหลดรายชื่อใหม่</button></div></details>';
   panel.querySelector('.sectionbody').append(wrap);
   const drop=wrap.querySelector('details'), summary=drop.querySelector('summary'), search=drop.querySelector('input'),
@@ -154,7 +148,8 @@ const paSelections=all.map((panel,i)=>{
   }
   drop.addEventListener('toggle',()=>{if(drop.open)void load();});retry.addEventListener('click',()=>void load());
   search.addEventListener('input',render);search.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
-  return {render, get(){return {context:wrap.querySelector('select').value,coworkers:[...selected]};},clear(){selected.clear();drop.open=false;search.value='';render();}};
+  // A blank context lets the PA service use the existing task and place rules.
+  return {render, get(){return {context:'',coworkers:[...selected]};},clear(){selected.clear();drop.open=false;search.value='';render();}};
 });
 function refreshDefaults(){
   if(!dateEdited)syncDate(today());
