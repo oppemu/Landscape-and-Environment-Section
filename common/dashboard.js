@@ -229,7 +229,7 @@ function validGraphSnapshot(value,month){
   n(g.annual.highest)&&Array.isArray(g.annual.bestMonths)&&Number.isInteger(g.annual.coverage);
 }
 // Bound the complete probe, including a cold relay connection. A late result cannot win.
-function dashboardPreparedDeadline(start, waitMs=2000){
+function dashboardPreparedDeadline(start, waitMs=7000){
  let timer;
  return Promise.race([Promise.resolve().then(start),new Promise((_,reject)=>{
   timer=setTimeout(()=>reject(Error('SUMMARY_WAIT_LIMIT')),waitMs);
@@ -362,7 +362,7 @@ const numberFormat=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}),fmt=
    status.textContent=old?'แสดงยอดสรุปที่โหลดไว้ · กำลังอัปเดต':'กำลังโหลดสรุปรายเดือน';
    try{
     const snapshot=await reads.read(query,async body=>{
-     const data=await dashboardPreparedDeadline(()=>root.UnifiedApi.request({...body,includeNearby:true,preparedOnly:true},endpoint,3000));
+     const data=await dashboardPreparedDeadline(()=>root.UnifiedApi.request({...body,includeNearby:true,preparedOnly:true},endpoint,6000));
      if(data?.missing===true&&data.month===month)throw Error('SUMMARY_NOT_PREPARED');
      if(!validGraphSnapshot(data,month))throw Error('SUMMARY_INVALID');
      return data;
