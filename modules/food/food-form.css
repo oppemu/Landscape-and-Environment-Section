@@ -52,3 +52,11 @@
 }
 
 .food-coworkers{grid-column:1/-1;min-width:0}.food-coworkers p{margin:4px 0;font-size:.875rem}.food-coworkers button{margin:4px 6px 4px 0;padding:6px 12px;background:#e8f3eb;color:#164632;border:1px solid #bfd4c6}.food-coworkers button:focus-visible{outline:2px solid #216640;outline-offset:2px}
+
+#foodCoworkerLabel{font-weight:700;margin-bottom:.35rem}
+#foodCoworkerDropdown summary{cursor:pointer;min-height:44px;padding:.55rem .8rem;border:1px solid #bfd4c6;border-radius:8px;background:#f4f8f5;color:#164632}
+#foodCoworkerDropdown summary:focus-visible{outline:2px solid #216640;outline-offset:2px}
+.food-coworker-panel{padding:.65rem .75rem;border:1px solid #bfd4c6;border-radius:8px;margin-top:.35rem;background:#fff}
+#foodCoworkerSuggestions{max-height:17rem;overflow:auto;overscroll-behavior:contain;margin-top:.35rem}
+#foodPrepareForm .food-coworker-option{display:flex;align-items:center;gap:.65rem;min-height:44px;padding:.35rem .25rem;border-bottom:1px solid #e5efe8;cursor:pointer}
+#foodPrepareForm .food-coworker-option input[type=checkbox]{margin:0;inline-size:20px;block-size:20px;min-height:0;flex:0 0 20px;accent-color:#226146}

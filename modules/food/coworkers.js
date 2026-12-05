@@ -1,20 +1,70 @@
 (function(root){'use strict';
  const normalize=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
- const selected=new Map(),limit=10;
- const $=id=>document.getElementById(id), input=$('foodCoworkerSearch'),options=$('foodCoworkerSuggestions'),status=$('foodCoworkerStatus'),chips=$('foodCoworkerSelected'),recorder=$('foodRecorder');
- let timer,generation=0;
+ const selected=new Map(), $=id=>document.getElementById(id);
+ const input=$('foodCoworkerSearch'),options=$('foodCoworkerSuggestions'),status=$('foodCoworkerStatus'),chips=$('foodCoworkerSelected'),
+   recorder=$('foodRecorder'), dropdown=$('foodCoworkerDropdown'), summary=$('foodCoworkerLabelButton'), retry=$('foodCoworkerRetry');
+ let roster=null, pending=null, rosterEndpoint=null;
  const say=text=>{status.textContent=text;};
  function button(label,handler){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',handler);return b;}
  const getPrimary=()=>{let profile;try{profile=root.parent.HubSelectedProfile?.get?.()?.name;}catch(_){}return [normalize(recorder.value),normalize(profile)];};
- function render(){chips.replaceChildren();for(const [k,name] of selected){const b=button(name+' ×',()=>{selected.delete(k);render();input.focus();});b.setAttribute('aria-label','เอาชื่อ '+name+' ออก');chips.append(b);}}
- function resetSearch(){clearTimeout(timer);generation++;input.value='';options.hidden=true;options.replaceChildren();say('');}
- function pick(name){if(input.disabled)return;const key=normalize(name);if(getPrimary().includes(key)){say('ชื่อนี้เป็นผู้บันทึกอยู่แล้ว');return;}if(selected.size>=limit){say('เลือกได้ไม่เกิน 10 คน');return;}selected.set(key,name);resetSearch();render();input.focus();}
- async function search(query,turn){try{const found=await root.UnifiedApi.request({action:'foodCoworkerOptions',query});if(turn!==generation||input.disabled)return;
- if(found?.version!==1||!Array.isArray(found.names)||found.names.length>8||!found.names.every(n=>typeof n==='string'&&n.trim()&&n.length<=160))throw Error('invalid');
- const exclude=new Set([...getPrimary(),...selected.keys()]);const names=found.names.filter(n=>!exclude.has(normalize(n)));
- options.replaceChildren(...names.map(n=>button(n,()=>pick(n))));options.hidden=!names.length;say(names.length?'':'ไม่พบชื่อที่เลือกได้ ลองพิมพ์ชื่อหรือนามสกุล');
- }catch(_){if(turn===generation)say('ดึงรายชื่อไม่ได้ กรุณาใช้บัญชีมหิดล หรือลองใหม่');}}
- input.addEventListener('input',()=>{clearTimeout(timer);const turn=++generation,query=input.value.trim();options.hidden=true;options.replaceChildren();say('');if((query.match(/\p{L}/gu)||[]).length<2)return;timer=setTimeout(()=>search(query,turn),250);});
- input.addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault();if(event.key==='Escape'){event.stopPropagation();resetSearch();}});
- root.HubFoodCoworkers=Object.freeze({value(){if([...selected.keys()].some(k=>getPrimary().includes(k)))throw Error('กรุณาเอาชื่อที่ซ้ำกับผู้บันทึกออก');return [...selected.values()];},clear(){selected.clear();resetSearch();render();}});
+ function renderChips(){
+   chips.replaceChildren();
+   summary.textContent=selected.size?'เลือกแล้ว '+selected.size+' คน':'เลือกผู้ทำงานร่วม';
+   for(const [key,name] of selected){
+     const b=button(name+' ×',()=>{selected.delete(key);render();summary.focus();});
+     b.setAttribute('aria-label','เอาชื่อ '+name+' ออก');chips.append(b);
+   }
+ }
+ function render(){
+   renderChips();
+   if(!roster)return;
+   const query=normalize(input.value), exclude=new Set(getPrimary());
+   const shown=roster.filter(name=>!exclude.has(normalize(name))&&normalize(name).includes(query));
+   options.replaceChildren(...shown.map(name=>{
+     const row=document.createElement('label'),check=document.createElement('input'),span=document.createElement('span'),key=normalize(name);
+     row.className='food-coworker-option';check.type='checkbox';check.checked=selected.has(key);span.textContent=name;
+     check.addEventListener('change',()=>{
+       if(check.checked) selected.set(key,name); else selected.delete(key);
+       renderChips();
+       say(selected.size?'เลือกผู้ทำงานร่วมแล้ว '+selected.size+' คน':'ยังไม่ได้เลือกผู้ทำงานร่วม');
+     });
+     row.append(check,span);return row;
+   }));
+   say(shown.length?(selected.size?'เลือกผู้ทำงานร่วมแล้ว '+selected.size+' คน':''):'ไม่พบชื่อที่เลือกได้');
+ }
+ async function load(){
+   const api=root.UnifiedApi, endpoint=api?.endpoint?.();
+   if(!endpoint){say('ยังเชื่อมต่อรายชื่อไม่ได้');retry.hidden=false;return;}
+   if(roster&&rosterEndpoint===endpoint){render();return;}
+   if(pending)return;
+   say('กำลังโหลดรายชื่อ…');retry.hidden=true;
+   pending=api.request({action:'foodCoworkerOptions',listAll:true},endpoint,15000);
+   try{
+     const data=await pending;
+     if(api.endpoint()!==endpoint)return;
+     if(data?.version!==2||!Array.isArray(data.names)||!data.names.length||!data.names.every(n=>typeof n==='string'&&n.trim()&&n.length<=160))throw Error('invalid');
+     roster=[...new Map(data.names.map(n=>[normalize(n),n])).values()];rosterEndpoint=endpoint;render();
+   }catch(_){say('ดึงรายชื่อไม่ได้ กรุณาใช้บัญชีมหิดล หรือลองใหม่');retry.hidden=false;}
+   finally{pending=null;}
+ }
+ dropdown.addEventListener('toggle',()=>{if(dropdown.open)void load();});
+ retry.addEventListener('click',()=>void load());
+ input.addEventListener('input',render);
+ recorder.addEventListener('input',()=>{
+   let removed=false;
+   for(const key of getPrimary())if(selected.delete(key))removed=true;
+   if(dropdown.open||removed)render();
+ });
+ dropdown.addEventListener('keydown',event=>{
+   if(event.key==='Enter'&&event.target===input)event.preventDefault();
+   if(event.key==='Escape'){event.stopPropagation();dropdown.open=false;summary.focus();}
+ });
+ root.HubFoodCoworkers=Object.freeze({
+   value(){
+     if(selected.size&&root.UnifiedApi?.endpoint?.()!==rosterEndpoint)throw Error('ระบบเชื่อมต่อเปลี่ยน กรุณาเปิดฟอร์มและเลือกชื่อใหม่');
+     if([...selected.keys()].some(k=>getPrimary().includes(k)))throw Error('กรุณาเอาชื่อที่ซ้ำกับผู้บันทึกออก');
+     return [...selected.values()];
+   },
+   clear(){selected.clear();input.value='';dropdown.open=false;render();}
+ });
 })(window);
