@@ -117,12 +117,14 @@
  }
  function configure(pdf,fonts){if(!pdf||!fonts)throw Error('เครื่องมือ PDF หรือฟอนต์ไทยไม่พร้อม');if(!pdf._thaiReportPrepared){const original=pdf.createPdf.bind(pdf);pdf.createPdf=(def,...args)=>original(prepareForPdf(def),...args);pdf._thaiReportPrepared=true;}pdf.addVirtualFileSystem(fonts);pdf.fonts={Sarabun:{normal:'THSarabunNew.ttf',bold:'THSarabunNewBold.ttf',italics:'THSarabunNew.ttf',bolditalics:'THSarabunNewBold.ttf'}};return pdf;}
  async function download(options){
-  if(!options?.ready||!options.input?.datasets||(!Object.keys(options.input.datasets).length&&options.allowManualDraft!==true)||!root.HubReportAnalytics)throw Error('ยังโหลดข้อมูลรายงานจริงไม่สำเร็จ');
+  const prebuilt=options?.input?.prebuilt;
+  if(!options?.ready||!options.input?.datasets||!root.HubReportAnalytics||
+     (prebuilt?!root.HubReportUnified?.validRollup(prebuilt,options.period):!Object.keys(options.input.datasets).length&&options.allowManualDraft!==true))throw Error('ยังโหลดข้อมูลรายงานจริงไม่สำเร็จ');
   // ตรวจว่าผู้ใช้ยังอยู่ช่วงรายงานเดิมหลังรอโหลด/สร้างไฟล์ ป้องกันดาวน์โหลดข้อมูลคนละช่วง
   const current=()=>!options.isCurrent||options.isCurrent();if(!current())throw Error('ช่วงรายงานเปลี่ยน กรุณาลองใหม่');
   if(!loading)loading=(async()=>{await loadScript('assets/vendor/pdfmake/pdfmake.min.js');await loadScript('assets/vendor/pdfmake/sarabun-vfs.js');return configure(root.pdfMake,root.HubPdfFonts);})().catch(e=>{loading=null;throw e;});
   const pdf=await loading;if(!current())throw Error('ช่วงรายงานเปลี่ยน กรุณาลองใหม่');
-  const model=root.HubReportAnalytics.build(options.input,options.period,options.mappings||{});let definition=buildDefinition(model,options.letter);
+  const model=prebuilt?.model||root.HubReportAnalytics.build(options.input,options.period,options.mappings||{});let definition=buildDefinition(model,options.letter);
   if(!root.HubReportEdit)await loadScript('common/report-edit.js');
   definition=root.HubReportEdit.prepared(definition,'waste:'+options.period.type+':'+options.period.value);if(!definition)return {canceled:true};if(!current())throw Error('ช่วงรายงานเปลี่ยน กรุณาลองใหม่');
   // สร้างไฟล์ให้เสร็จและตรวจ session อีกครั้งก่อนเปิดการดาวน์โหลด ไม่อ้างว่าบันทึกลงเครื่องสำเร็จแล้ว

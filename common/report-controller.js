@@ -53,7 +53,7 @@ function previousMonth(now=new Date()){const parts=new Intl.DateTimeFormat('en-C
     const wasteDraftKey=()=>{const p=selectedPeriod();return 'waste:'+p.type+':'+p.value;};
     const hasDraft=()=>simpleMonthly&&Boolean(root.HubReportEdit?.hasNumeric(wasteDraftKey()));
     let printing = false; // กันกดพิมพ์ซ้ำระหว่างรอโหลดฟอนต์จริง
-    let input = { datasets: {} }; // เริ่มต้นว่างก่อนอ่านสำเนาจริงที่แนบมา (ถ้ามี)
+    let input = { datasets: {} }, snapshotShownAt=0; // เริ่มต้นว่างก่อนอ่านสำเนาจริงที่แนบมา (ถ้ามี)
     let snapshot = null, snapshotError = ''; // ไม่ให้สำเนาที่เสียหายทำให้ทั้งแอพหยุด
     try { if (!simpleMonthly && root.HubReportSnapshotData && root.HubReportSnapshot) snapshot = root.HubReportSnapshot.create(root.HubReportSnapshotData); }
     catch (error) { snapshotError = 'อ่านสำเนาชีตไม่ได้: ' + error.message; }
@@ -108,14 +108,16 @@ function previousMonth(now=new Date()){const parts=new Intl.DateTimeFormat('en-C
       }
       const period = selectedPeriod(); // อ่านช่วงเวลาที่ต้องการแสดงก่อนคำนวณ
       if (snapshotActive) input = snapshot.forPeriod(period); // เลือกปีจากสำเนาที่อ่านจริง รองรับรายวัน/เดือน/ปีโดยไม่ใช้ข้อมูลปีเก่าค้าง
-      const result = ReportEngine.aggregate({ // ส่งข้อมูลให้ ReportEngine โดยไม่อ่านหรือเขียนชีท
+      const prebuilt = input.prebuilt?.month===period.value&&period.type==='month'?input.prebuilt:null;
+      const reportModel=()=>prebuilt?.model||root.HubReportAnalytics.build(input,period,root.HubReportMappings);
+      const result = prebuilt || ReportEngine.aggregate({ // ส่งข้อมูลให้ ReportEngine โดยไม่อ่านหรือเขียนชีท
         ...input, // แนบ datasets และวันที่ข้อมูลจากไฟล์ที่ตรวจแล้ว
         period, // ส่งช่วงเวลาที่ต้องการรายงาน
         sourcePeriod: input.period, // ส่งขอบเขต period ของไฟล์เพื่อป้องกันสรุปช่วงเกินข้อมูล
         sourceMonth: input.month, // แนบขอบเขต month สำหรับไฟล์รุ่นเก่า
         month: period.type === 'month' ? period.value : undefined, // ส่ง month แบบเดิมเฉพาะเมื่อผู้ใช้เลือกรายเดือน
       }); // รับผลตัวชี้วัดและสถานะความครอบคลุมจากเครื่องคำนวณ
-      if (root.HubReportAnalytics && root.HubReportCharts) root.HubReportCharts.render($('report-analytics'), root.HubReportAnalytics.build(input, period, root.HubReportMappings)); // อัปเดตกราฟทุกส่วนพร้อมช่วงและข้อมูลล่าสุด
+      if (root.HubReportAnalytics && root.HubReportCharts) root.HubReportCharts.render($('report-analytics'), reportModel()); // อัปเดตกราฟทุกส่วนพร้อมช่วงและข้อมูลล่าสุด
       const opening=$('report-page')?.querySelectorAll('.letter-intro');if(opening?.length>=2){opening[0].textContent='ตามที่งานภูมิทัศน์และสิ่งแวดล้อม ได้ดำเนินงานบริหารจัดการขยะอย่างยั่งยืน ผ่านการคัดแยกขยะ อีกทั้งจัดโครงการธนาคารขยะรีไซเคิล และการผลิตฮิวมัสจากเศษพืช พร้อมทั้งบันทึกสถิติผลการดำเนินงานไว้ในฐานข้อมูลของหน่วยงาน นั้น';const span=$('report-intro-period');opening[1].replaceChildren(document.createTextNode('ในการนี้ งานภูมิทัศน์และสิ่งแวดล้อมจึงขอรายงานสรุปผลการดำเนินงาน '),span,document.createTextNode(' ตามข้อมูลที่รวบรวมได้จากฐานข้อมูลปัจจุบัน เพื่อโปรดพิจารณา โดยมีรายละเอียดดังนี้'));}
       $('report-intro-period').textContent = simpleMonthly&&!periodChosen ? 'เลือกเดือนและปี' : periodLabel(period); // ให้ช่วงเวลาในย่อหน้า ในการนี้ ตรงกับบรรทัดเรื่องทุกครั้ง
       $('report-month').textContent = simpleMonthly&&!periodChosen ? 'เลือกเดือนและปี' : periodLabel(period).replace('ประจำเดือน ','ประจำเดือน').replace(' พ.ศ. ',' '); // เขียนช่วงเวลาไทยในช่อง report-month ซึ่งชื่อ id เดิมยังใช้ร่วมกัน
@@ -197,7 +199,7 @@ function previousMonth(now=new Date()){const parts=new Intl.DateTimeFormat('en-C
       } // จบการสร้างสองกลุ่มรายงาน
       // คงโครง HTML และกราฟเดิม ผูกการแก้สำเนารายงานกับข้อมูลส่งออกเท่านั้น
       if(simpleMonthly&&periodChosen&&root.HubReportEdit&&root.HubReportPdf){
-        const model=root.HubReportAnalytics.build(input,period,root.HubReportMappings);
+        const model=reportModel();
         root.HubReportEdit.attachWaste($('report-page'),model,{number:$('document-number').value.trim(),date:$('document-date').value?thaiDate($('document-date').value):'',recipient:$('document-recipient').value.trim()||DEFAULT_RECIPIENT,signatory:$('document-signatory').value.trim()},'waste:'+period.type+':'+period.value);
       }
     } // จบ render
@@ -248,6 +250,17 @@ function previousMonth(now=new Date()){const parts=new Intl.DateTimeFormat('en-C
     const live = liveProvider ? liveProvider.create({ // ต่อแหล่ง Google Sheets โดยตรงเมื่อโหลดโมดูลแล้ว
       clientId: root.HubReportSourceConfig?.googleClientId || '',
       autoRefreshMs: root.HubReportSourceConfig?.autoRefreshMs || 60000, // ช่วงอ่านใหม่อัตโนมัติขณะหน้าเว็บมองเห็น
+      prebuilt: simpleMonthly&&root.HubReportSourceConfig?.prebuiltMonthly===true,
+      scope: () => {
+        const selected=root.HubSelectedProfile?.get();
+        return selected&&root.UnifiedApi?.endpoint?{endpoint:root.UnifiedApi.endpoint(),profile:selected.name,source:selected.source||'',email:selected.email||''}:null;
+      },
+      onSnapshot: (item,period) => {
+        if(!simpleMonthly||!root.HubReportUnified.validRollup(item,selectedPeriod())||period.value!==selectedPeriod().value)throw Error('เดือนรายงานไม่ตรง');
+        snapshotShownAt=Date.now();
+        input={datasets:{},period:item.coverage,prebuilt:item};
+        liveLoading=false;liveReady=true;periodChosen=true;render();
+      },
       getPeriod: selectedPeriod, // อ่านช่วงจาก UI ตอนเริ่มคำขอ
       clearData: () => { liveReady=false; sessionGeneration++; snapshotActive = false; guard.reset(); input = { datasets: {} }; render(); }, // ไม่ให้ข้อมูลเก่าค้างขณะโหลดหรือตัดเชื่อม
       onData: (data, period) => setData(data, { live: true, period }), // เก็บ coverage ทั้งปี แต่รายงานยังอยู่เดือน/วันที่เลือก
@@ -260,9 +273,21 @@ function previousMonth(now=new Date()){const parts=new Intl.DateTimeFormat('en-C
     }) : null; // ให้ tests/รุ่นเดิมที่ไม่มีโมดูลยังทำงานได้
     if (live) { // ผูกปุ่มเฉพาะเมื่อโมดูลพร้อม
       $('report-connect').addEventListener('click', () => { autoStartAllowed = true; return live.connect(); }); // เริ่มอ่านอีกครั้งตามคำสั่งผู้ใช้
-      $('report-refresh').addEventListener('click', live.refresh); // อ่านฐานข้อมูลล่าสุดใหม่ทั้งปี
+      $('report-refresh').addEventListener('click', () => live.refresh(true)); // อ่านฐานข้อมูลล่าสุดใหม่ทั้งปี
       $('report-disconnect').addEventListener('click', () => { autoStartAllowed = false; live.disconnect(); }); // หยุดอ่านและไม่เริ่มใหม่เพียงเพราะเปลี่ยนหน้า
     } // จบปุ่มเชื่อมข้อมูล
+    if(simpleMonthly&&live&&root.HubReportSourceConfig?.prebuiltMonthly===true){
+      const viewing=()=>root.location?.hash.toLowerCase()==='#report';
+      const forget=()=>{if(!autoStartAllowed||!live.connected())return;live.invalidate(false);liveReady=false;liveLoading=false;sessionGeneration++;input={datasets:{}};if(viewing())render();};
+      root.addEventListener('mu:data-changed',()=>{
+        if(!autoStartAllowed||!live.connected())return;
+        forget();live.invalidate(true);
+        if(viewing())live.refresh(true);
+      });
+      root.addEventListener('mu:profile-changed',()=>{forget();if(viewing()&&autoStartAllowed&&live.connected())live.refresh();});
+      root.addEventListener('pagehide',forget);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)forget();else if(viewing()&&autoStartAllowed&&live.connected())live.refresh();});
+    }
     const todayParts = new Intl.DateTimeFormat('en-CA', { // อ่านส่วนปี เดือน วันแยกกัน ไม่พึ่งลำดับหรือเครื่องหมายคั่นของ Safari
       timeZone: 'Asia/Bangkok', // ใช้วันที่ปัจจุบันในประเทศไทย ไม่ใช่เขตเวลาของเครื่อง
       calendar: 'gregory', // บังคับปีคริสต์ศักราชให้ตรงสัญญาค่าช่อง HTML
@@ -392,10 +417,10 @@ function previousMonth(now=new Date()){const parts=new Intl.DateTimeFormat('en-C
     }); // จบตัวรับเหตุการณ์คีย์บอร์ดของปุ่มนำเข้า
     root.HubReport = { setData, modules: HubConfig.modules }; // คง HubReport.setData และรายชื่อ modules สำหรับส่วนเชื่อมต่อเดิม
     return { // คืนคำสั่งที่ bootstrap ใช้จัดการรายงาน
-      enter: () => { render(); if(entered&&(liveLoading||liveReady))return;entered=true; if (directMode && autoStartAllowed && root.location?.protocol !== 'file:') live.connect(); }, // เริ่มอัตโนมัติบนเว็บ ยกเว้นผู้ใช้สั่งหยุดหรือใช้ไฟล์นำเข้า
+      enter: () => { render(); if(entered&&(liveLoading||(liveReady&&(!input.prebuilt||Date.now()-snapshotShownAt<120000))))return;entered=true; if (directMode && autoStartAllowed && root.location?.protocol !== 'file:') live.connect(); }, // เริ่มอัตโนมัติบนเว็บ ยกเว้นผู้ใช้สั่งหยุดหรือใช้ไฟล์นำเข้า
       render, // เปิดให้ bootstrap สั่งวาดรายงานเมื่อเข้าแท็บ
       reset, // เปิดให้ bootstrap ล้างข้อมูลเมื่อเปลี่ยนชื่อผู้กรอก
-      hasData: () => Object.keys(input.datasets).length > 0, // ให้ bootstrap ตรวจว่ามีข้อมูลรายงานก่อนถามยืนยันเปลี่ยนชื่อ
+      hasData: () => !!input.prebuilt || Object.keys(input.datasets).length > 0, // ให้ bootstrap ตรวจว่ามีข้อมูลรายงานก่อนถามยืนยันเปลี่ยนชื่อ
     }; // จบคำสั่งควบคุมที่คืนให้ bootstrap
   } // จบ create
   root.HubReportController = { // ประกาศฟังก์ชันสาธารณะของโมดูลตัวควบคุมรายงาน

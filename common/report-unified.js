@@ -120,19 +120,41 @@
     const state=engine.inspectBankImports(result);if(state.status==='error')result.sourceWarnings.push('ยังยืนยันข้อมูลธนาคารขยะไม่ได้');
     return result;
   }
+  const validSnapshotMonth=value=>typeof value==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(value)&&+value.slice(0,4)>=1900&&+value.slice(0,4)<2400;
+  function validRollup(item,period,now=Date.now()){
+    const m=period?.value,y=m?.slice(0,4),model=item?.model,metrics=item?.metrics;
+    const safeMetric=v=>v&&typeof v.status==='string'&&typeof v.unit==='string'&&(v.value===null||Number.isFinite(v.value));
+    const dated=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(s)&&Number.isFinite(Date.parse(s));
+    if(period?.type!=='month'||!validSnapshotMonth(m)||item?.schema!=='waste-report-monthly-v1'||item.month!==m||
+       !dated(item.builtAt)||!dated(item.sourceDate)||Math.abs(now-Date.parse(item.builtAt))>=4*3600000||
+       item.coverage?.type!=='year'||item.coverage.value!==y||
+       model?.period?.type!=='month'||model.period.value!==m||model.year!==y||
+       !metrics||!Object.keys(engine.definitions).every(k=>safeMetric(metrics[k])&&typeof metrics[k].label==='string'))return false;
+    return Array.isArray(model.waste)&&model.waste.length===6&&model.waste.every(x=>typeof x?.label==='string'&&safeMetric(x.metric))&&
+      Array.isArray(model.products)&&model.products.length===3&&model.products.every(x=>typeof x?.label==='string'&&[x.produced,x.sold,x.revenue].every(safeMetric))&&
+      Array.isArray(model.months)&&model.months.length===12&&model.months.every((x,i)=>x?.month===y+'-'+String(i+1).padStart(2,'0')&&[x.purchase,x.sale,x.metric].every(safeMetric))&&
+      [model.bank?.received,model.bank?.purchase,model.bank?.sale,model.bank?.difference,model.fertilizerTotals?.quantity,model.fertilizerTotals?.revenue].every(safeMetric);
+  }
   // ใช้ generation ทิ้งคำตอบเก่าหลังเปลี่ยนช่วงหรือหยุดเชื่อมต่อ
  // ตัวควบคุมอ่านรายงานผ่าน UnifiedApi; จัดการสถานะและ refresh แต่ไม่เขียนฐานข้อมูล
   function create(options={}) {
-    let connected=false,generation=0;
+    let connected=false,generation=0,scope='',forceNext=false,unsupported=false;
+    const rollups=new Map(),now=options.now||Date.now;
+    const scopeOf=options.scope||(()=>null);
+    const getScope=()=>{try{return scopeOf();}catch(_){return null;}};
+    const scopeKey=s=>s&&JSON.stringify(s);
+    const rollupDenied=new Set(['ACCESS_DENIED','ADMIN_REQUIRED','SETUP_ERROR','IDENTITY_CHANGED','CONFIG_CHANGED','TARGET_CHANGED','ORIGIN_DENIED']);
+    function forget(){rollups.clear();generation++;}
+
     const onState=options.onState||(()=>{}),clearData=options.clearData||(()=>{});
-    const request=options.request||(req=>root.UnifiedApi.request(req));
+    const request=options.request||((req,activeScope)=>root.UnifiedApi.request(req,activeScope?.endpoint,req.action==='wasteReportMonthlyRollup'?4000:undefined));
     // Retry only read-only transient failures. Never retry schema/access errors or mutate Sheets.
     const delay=options.delay||(ms=>new Promise(resolve=>setTimeout(resolve,ms)));
     const transient=new Set(['BUSY','CONNECT_TIMEOUT','OUTCOME_UNCERTAIN','NETWORK_ERROR']);
-    async function read(action,epoch,extra={}){
+    async function read(action,epoch,extra={},activeScope){
       for(let attempt=0;;attempt++){
         if(!connected||epoch!==generation)return null;
-        try{return await request({action,...extra});}
+        try{return await request({action,...extra},activeScope);}
         catch(error){
           if(attempt>=1||!transient.has(error.code)||!connected||epoch!==generation)throw error;
           await delay(1000);
@@ -140,12 +162,53 @@
       }
     }
     // All sources must still pass validation. Do not replace a failed source with an empty array.
-    async function refresh(){
-      if(!connected)return;const epoch=++generation,period=options.getPeriod();clearData();onState('กำลังอ่านข้อมูลจากฐานข้อมูลใหม่',true);
+    async function refresh(force=false){
+      if(!connected)return;
+      const period=options.getPeriod(),activeScope=getScope(),key=scopeKey(activeScope),forced=force===true||forceNext;
+      forceNext=false;
+      if(scope!==key){scope=key;forget();unsupported=false;}
+      if(forced)forget();
+      const epoch=++generation;
+      const current=()=>connected&&epoch===generation&&scopeKey(getScope())===key;
+      const useRollup=options.prebuilt===true&&typeof options.onSnapshot==='function'&&activeScope&&!forced&&!unsupported&&period.type==='month'&&validSnapshotMonth(period.value);
+      function show(item){
+        options.onSnapshot(item,period);
+        onState('แสดงข้อมูลที่เตรียมไว้'+(item.foodPartial===true?' · เศษอาหาร: เฉพาะรายการที่ตรวจได้':'')+' · ณ '+new Intl.DateTimeFormat('th-TH',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Bangkok'}).format(new Date(item.sourceDate)),true);
+      }
+      function remember(item,p){
+        if(!validRollup(item,p,now()))return false;
+        rollups.delete(p.value);rollups.set(p.value,{at:now(),item});
+        while(rollups.size>6)rollups.delete(rollups.keys().next().value);
+        return true;
+      }
+      const hit=useRollup&&rollups.get(period.value);
+      if(hit&&now()-hit.at<120000&&validRollup(hit.item,period,now())&&current()){
+        try{show(hit.item);return;}catch(_){rollups.delete(period.value);}
+      }
+      clearData();onState('กำลังอ่านข้อมูลจากฐานข้อมูลใหม่',true);
       try{
+        if(useRollup){
+          try{
+            const encoded=await request({action:'wasteReportMonthlyRollup',month:period.value,includeNearby:true},activeScope);
+            if(!current())return;
+            const response=typeof encoded==='string'&&encoded.length<=240000?JSON.parse(encoded):null;
+            if(remember(response?.snapshot,period)){
+              const base=new Date(period.value+'-01T00:00:00Z');
+              for(const offset of [-1,1,-2]){
+                const month=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth()+offset,1)).toISOString().slice(0,7);
+                remember(response?.byMonth?.[month],{type:'month',value:month});
+              }
+              show(response.snapshot);return;
+            }
+          }catch(error){
+            if(!current())return;
+            if(rollupDenied.has(error.code))throw error;
+            if(error.code==='ACTION_DENIED'||error.code==='SNAPSHOT_AUTH_UNAVAILABLE')unsupported=true;
+          }
+        }
         const [rr,mr,er]=await Promise.allSettled([
-          read('reportData',epoch),read('municipalRead',epoch),read('environmentDashboardRead',epoch,{period})]);
-        if(!connected||epoch!==generation)return;
+          read('reportData',epoch,{},activeScope),read('municipalRead',epoch,{},activeScope),read('environmentDashboardRead',epoch,{period},activeScope)]);
+        if(!current())return;
         const raw=rr.status==='fulfilled'?rr.value:null, municipal=mr.status==='fulfilled'?mr.value:null, environment=er.status==='fulfilled'?er.value:null;
         if(!raw?.datasets&&!Array.isArray(municipal?.records)&&!environment)throw Error('ยังไม่ได้รับข้อมูลจากชีท');
         const payload={...raw,environmentSummary:environment,datasets:{...raw?.datasets},errors:{...raw?.errors}};
@@ -157,11 +220,12 @@
         if((!environment || environment.period?.type!==period.type || environment.period?.value!==period.value || !['ready','empty'].includes(environment.waste?.orphan?.status)))data.sourceWarnings.push('ยังอ่านขยะกำพร้าไม่ได้ ต้องตรวจ route environmentDashboardRead และหัวคอลัมน์หลังบ้าน');
         options.onData(data,period);
         onState('อ่านข้อมูลจากฐานข้อมูลใหม่แล้ว'+(data.sourceWarnings.length?' · '+data.sourceWarnings.join(' · '):'')+' · '+new Intl.DateTimeFormat('th-TH',{dateStyle:'full',timeStyle:'medium',timeZone:'Asia/Bangkok'}).format(new Date()),true);
-      }catch(e){if(connected&&epoch===generation){clearData();onState('อ่านข้อมูลไม่สำเร็จ: '+e.message,true);}}
+      }catch(e){if(current()){forget();clearData();onState('อ่านข้อมูลไม่สำเร็จ: '+e.message,true);}}
     }
-    function disconnect(){connected=false;generation++;clearData();onState('หยุดอ่านข้อมูลแล้ว',false);}
-    return {connect:()=>{connected=true;return refresh();},refresh,disconnect,connected:()=>connected};
+    function disconnect(){connected=false;forceNext=false;forget();clearData();onState('หยุดอ่านข้อมูลแล้ว',false);}
+    function invalidate(force){if(force===true)forceNext=true;forget();}
+    return {connect:()=>{connected=true;return refresh();},refresh,disconnect,invalidate,connected:()=>connected};
   }
-  root.HubReportUnified={adapt,bankTables,create,MODULES};
+  root.HubReportUnified={adapt,bankTables,create,validRollup,MODULES};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.HubReportUnified;
 })(typeof window==='undefined'?globalThis:window);
