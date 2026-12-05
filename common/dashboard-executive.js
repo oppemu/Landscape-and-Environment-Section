@@ -29,6 +29,49 @@ function coverage(w){
 }
 function categories(w){const max=Math.max(1,...w.map(v=>v.value||0));return '<div class="bars">'+w.map((p,i)=>'<div class="bar-row"><span>'+esc(p.label)+'</span><div class="bar-track"><b style="width:'+(100*(p.value||0)/max)+'%;--tone:'+palette[i]+'"></b></div><strong class="bar-num">'+fmt(p.value)+'</strong></div>').join('')+'</div>'}
 
+function buildInsights(graph, month, rollingMonths, referenceMonth){
+ const {model,annual,income,production}=graph, ix=+month.slice(5)-1;
+ const rows=[], last=income.at(-1), prev=income.at(-2), bank=annual.rows[ix], prior=annual.rows[ix-1];
+ const round=x=>Math.round(x*100)/100;
+ const change=(a,b,unit)=>{
+   const d=round(a-b);
+   if(!d)return 'เท่าเดิม';
+   const pct=b>0&&a>=0?round(Math.abs(d/b)*100):null;
+   return (d>0?'เพิ่มขึ้น ':'ลดลง ')+fmt(Math.abs(d))+' '+unit+(Number.isFinite(pct)?' ('+fmt(pct)+'%)':'');
+ };
+ const labelMonth=m=>m&&months[+m.slice(5)-1]||'เดือนก่อน';
+ const work={food:'เช็กจุดที่มีเศษอาหารมาก เพื่อจัดรอบเก็บให้เหมาะกับปริมาณ',fresh:'เช็กจุดที่มีพืชสดสะสม และวางรอบขนออกให้เหมาะกับปริมาณ',general:'เริ่มตรวจจุดพักขยะทั่วไปว่ามีเศษอาหารหรือวัสดุรีไซเคิลปนอยู่หรือไม่',hazard:'ตรวจการแยกเก็บและกำหนดส่งกำจัดให้ตรงรอบ',orphan:'เทียบยอดขยะกำพร้ากับใบชั่งรถและยอดที่ยังรอส่ง',recycle:'ดูรายการรับซื้อที่มีน้ำหนักสูงเพื่อวางแผนพื้นที่เก็บ'};
+ const known=model.waste.filter(x=>Number.isFinite(x.value)&&!x.subset&&(!/^มีน้ำหนัก .* จาก /.test(x.note)));
+ if(known.some(x=>x.value>0)){
+   const maximum=Math.max(...known.map(x=>x.value)), leaders=known.filter(x=>x.value===maximum);
+   rows.push({title:'จุดที่ควรเริ่มดู',detail:leaders.map(x=>x.label).join(' และ ')+' มีน้ำหนักสูงสุดในกลุ่มที่มียอดยืนยัน ('+fmt(maximum)+' กก.)',
+   next:leaders.length===1?work[leaders[0].key]:'เทียบข้อมูลรายจุดของกลุ่มที่น้ำหนักเท่ากันก่อนวางแผนรอบเก็บ'});
+ }
+ const missing=model.waste.filter(x=>!known.includes(x));
+ if(missing.length) rows.push({title:'ข้อมูลที่ต้องเช็กก่อนสรุป',detail:'ยังไม่มีข้อมูลครบ '+missing.length+' จาก '+model.waste.length+' ประเภท: '+missing.map(x=>x.label).join(', '),
+ next:'ตรวจบันทึกและใบชั่งเดือนนี้ก่อนใช้ประเมินภาพรวม ช่องว่างไม่ใช่ 0'});
+ if(month!==referenceMonth&&month<referenceMonth&&Number.isFinite(last?.value)&&Number.isFinite(prev?.value)&&!last.subset&&!prev.subset){
+   rows.push({title:'รายได้ฮิวมัสเทียบเดือนก่อน',detail:'เทียบกับ'+labelMonth(rollingMonths(month).at(-2))+'แล้ว '+change(last.value,prev.value,'บาท'),
+   next:last.value===prev.value?'ดูจำนวนรายการขายและราคาต่อหน่วยประกอบ เพราะยอดเท่ากันไม่ได้แปลว่าขายได้เท่าเดิมทุกสินค้า':'เทียบปริมาณที่ขายกับราคาต่อหน่วยก่อนสรุปว่าอะไรทำให้ยอดเปลี่ยน'});
+ }
+ const cur=production[0]?.values[ix],old=production[1]?.values[ix];
+ if(month<referenceMonth&&Number.isFinite(cur)&&Number.isFinite(old)) rows.push({title:'ผลผลิตฮิวมัสเทียบเดือนเดียวกันปีก่อน',detail:change(cur,old,'กก.'),
+ next:'เทียบจำนวนรอบผลิตและปริมาณวัตถุดิบก่อนสรุปสาเหตุ'});
+ if(bank?.available&&Number.isFinite(bank.profit)){
+   const compare=month<referenceMonth&&prior?.available&&Number.isFinite(prior.profit);
+   if(bank.profit<0||compare) rows.push({title:'ส่วนต่างธนาคารขยะ',detail:(bank.profit<0?'ยอดขายต่ำกว่าเงินรับซื้อ '+fmt(Math.abs(bank.profit))+' บาท':'ยอดขายหักเงินรับซื้อ '+fmt(bank.profit)+' บาท')+(compare?' · เทียบเดือนก่อน: '+change(bank.profit,prior.profit,'บาท'):''),
+   next:'เช็กวันขายและของคงเหลือก่อนตีความ เพราะยอดนี้ยังไม่รวมค่าใช้จ่ายอื่น'});
+ }
+ if(month===referenceMonth) rows.push({title:'เดือนนี้ยังไม่ปิดยอด',detail:'ยอดยังเปลี่ยนได้ จึงไม่เทียบกับเดือนก่อนที่มีข้อมูลเต็มเดือน'});
+ return rows;
+}
+function insightPanel(graph,month,rollingMonths){
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+ const rows=buildInsights(graph,month,rollingMonths,parts.year+'-'+parts.month);
+ const items=rows.length?rows.map(({title,detail,next})=>'<article class="insight-card"><h3>'+esc(title)+'</h3><p>'+esc(detail)+'</p>'+(next?'<p class="insight-next"><strong>ทำต่อ:</strong> '+esc(next)+'</p>':'')+'</article>').join(''):'<p class="sub">ยังไม่มีข้อมูลที่เทียบกันได้</p>';
+ return '<section id="mu-dash-insights" class="insights" style="--c:#245990"><h2 class="strip">อ่านผลเดือนนี้</h2><div class="insight-grid">'+items+'</div></section>';
+}
+
 function render(R,month,graph,rollingMonths){
  const mi=+month.slice(5)-1,y=+month.slice(0,4);
  if(!state.has(R)){
@@ -50,8 +93,8 @@ function render(R,month,graph,rollingMonths){
  const peak=Number.isFinite(annual.highest)?'เดือนที่กำไรสูงสุด: '+annual.bestMonths.map(m=>months[+m.slice(5)-1]).join(', ')+' · '+fmt(annual.highest)+' บาท'+(annual.coverage<12?' (เทียบเฉพาะ '+annual.coverage+' เดือนที่มีข้อมูล)':''):'ยังไม่มีข้อมูลกำไรรายเดือน';
  const bankLabel={sale:'ยอดขาย',purchase:'เงินรับซื้อ',profit:'กำไร'}[bankMode];
  const controls='<div class="bank-controls" aria-label="ตัวเลขธนาคารขยะ">'+Object.entries({sale:'ยอดขาย',purchase:'เงินรับซื้อ',profit:'กำไร'}).map(([key,n])=>'<button type="button" data-bank="'+key+'" aria-pressed="'+(key===bankMode)+'">'+n+'</button>').join('')+'</div>';
- const nav='<nav class="rail" aria-label="ส่วนของแดชบอร์ด">'+[['mu-dash-overview','ภาพรวมผู้บริหาร','#2463aa'],['mu-dash-humus','ฮิวมัสและรายได้','#ba6316'],['mu-dash-bank','ธนาคารขยะ','#24784b'],['mu-dash-detail','ข้อมูลรายเดือน','#694e9b'],['frames','แผนที่ต้นไม้','#24784b']].map(([id,t,c])=>'<button type="button" data-section="'+id+'" style="--c:'+c+'">'+t+'</button>').join('')+'</nav>';
- R.innerHTML=nav+'<div class="chart-body">'+'<section id="mu-dash-overview" style="--c:#245990"><h2 class="strip">1. ภาพรวมผู้บริหาร · '+months[mi]+' '+(y+543)+'</h2><div class="kpis main-kpis">'+w.map((p,i)=>kpi(p.label,p.value,'กก.',palette[i])).join('')+'</div><div class="tiles">'+
+ const nav='<nav class="rail" aria-label="ส่วนของแดชบอร์ด">'+[['mu-dash-insights','อ่านผลเดือนนี้','#2463aa'],['mu-dash-overview','ภาพรวมผู้บริหาร','#2463aa'],['mu-dash-humus','ฮิวมัสและรายได้','#ba6316'],['mu-dash-bank','ธนาคารขยะ','#24784b'],['mu-dash-detail','ข้อมูลรายเดือน','#694e9b'],['frames','แผนที่ต้นไม้','#24784b']].map(([id,t,c])=>'<button type="button" data-section="'+id+'" style="--c:'+c+'">'+t+'</button>').join('')+'</nav>';
+ R.innerHTML=nav+'<div class="chart-body">'+insightPanel(graph,month,rollingMonths)+'<section id="mu-dash-overview" style="--c:#245990"><h2 class="strip">1. ภาพรวมผู้บริหาร · '+months[mi]+' '+(y+543)+'</h2><div class="kpis main-kpis">'+w.map((p,i)=>kpi(p.label,p.value,'กก.',palette[i])).join('')+'</div><div class="tiles">'+
  panel('แนวโน้มธนาคารขยะ','ยอดขายและเงินรับซื้อ · บาท',svgChart([{n:'ยอดขาย',c:'#24784b',v:annual.rows.map(p=>p.sale)},{n:'เงินรับซื้อ',c:'#2463aa',v:annual.rows.map(p=>p.purchase)}],short,'บาท',{chosen:mi}))+
  panel('เปรียบเทียบขยะแต่ละประเภท','กก. · เดือนที่เลือก',categories(w))+
  panel('ข้อมูลที่แสดงในเดือนนี้','จำนวนประเภทที่มีตัวเลข ไม่ใช่สัดส่วนน้ำหนัก',coverage(w))+'</div></section>'+
@@ -64,5 +107,5 @@ function render(R,month,graph,rollingMonths){
 
  if(detailOpen)R.querySelector('details').open=true;
 }
-root.HubDashboardExecutive={render,reset:target=>{const entry=state.get(target);if(entry&&typeof entry==='object')entry.bankMode='sale';}};
+root.HubDashboardExecutive={render,buildInsights,reset:target=>{const entry=state.get(target);if(entry&&typeof entry==='object')entry.bankMode='sale';}};
 })(window);
