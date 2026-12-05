@@ -346,7 +346,9 @@ const numberFormat=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}),fmt=
   const query={action:'dashboardMonthSummary',month};
   const profileScope=JSON.stringify([endpoint,selected]);
   // Legacy deployment: only try once per active profile until refresh.
-  if(force===true||unsupportedScope!==profileScope){
+  // Don't wait for an unavailable Apps Script action before starting the existing reads.
+  const canReadSummary=d.querySelector('meta[name="waste-month-summary"]')?.content!=='off';
+  if(canReadSummary&&(force===true||unsupportedScope!==profileScope)){
    const old=reads.peek(query,previewFor);
    if(old)render(null,month,old.graph);else render({datasets:{}},month);
    button.disabled=true;button.classList.add('is-loading');
