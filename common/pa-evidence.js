@@ -50,7 +50,8 @@
       if((typeof r?.reportId!=='string'||!/^pa_[a-f0-9]{64}$/.test(r.reportId))||reports.has(r.reportId)||!validKey(r.assignmentKey)||
          !/^20\d{2}-\d{2}-\d{2}$/.test(work)||!Number.isFinite(actual.getTime())||actual.toISOString().slice(0,10)!==work||
          work.slice(0,7)!==month||typeof r.topicCode!=='string'||typeof r.assignmentLabel!=='string'||
-         typeof r.description!=='string'||!r.description.trim()||r.description.length>1500||
+         typeof r.description!=='string'||r.description.length>1500||
+         (r.description===''?!(publicSummary&&typeof r.hasPhoto==='boolean'):!r.description.trim())||
          !Array.isArray(r.photos)||(publicSummary?(r.photos.length!==0||r.attribution!=='self_reported'):(!r.photos.length||r.photos.length>3)))throw Error('PA evidence item');
       reports.add(r.reportId);
       const code=digits(r.topicCode), label=topicLabel(r.assignmentLabel);
@@ -61,7 +62,8 @@
         :r.placement==='topic'&&rendered.has(code)&&candidates.length===1&&candidates[0]===label?code:null;
       if(!route)throw Error('PA evidence topic mismatch');
       if(publicSummary){
-        evidence.set(route,[...(evidence.get(route)||[]),{reportId:r.reportId,description:r.description,assignmentKey:r.assignmentKey,metadataOnly:true}]);
+        if(r.hasPhoto===false&&r.description==='')continue;
+        evidence.set(route,[...(evidence.get(route)||[]),{reportId:r.reportId,description:r.description,assignmentKey:r.assignmentKey,metadataOnly:true,hasPhoto:r.hasPhoto}]);
         continue;
       }
       const pictures=r.photos.map(photo=>{

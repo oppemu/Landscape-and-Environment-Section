@@ -181,15 +181,15 @@
     if(!choices.has(assignment.value)){message('กรุณาเลือกงานตามที่ได้รับมอบหมายก่อนส่ง','error');return;}
     const day=date.value,description=note.value.trim(), files=Array.from(photos.files||[]);
     const actual=new Date(day+'T00:00:00Z');
-    if(!/^20\d{2}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(actual.getTime())||actual.toISOString().slice(0,10)!==day||!description||description.length>1500){message('กรอกวันที่และรายละเอียดงานให้ครบ','error');return;}
-    if(files.length!==MAX_PHOTOS){message('แนบรูปประกอบ 1 รูปก่อนส่ง','error');return;}
+    if(!/^20\d{2}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(actual.getTime())||actual.toISOString().slice(0,10)!==day||description.length>1500){message('ตรวจวันที่และความยาวรายละเอียดงาน','error');return;}
+    if(files.length>MAX_PHOTOS){message('แนบรูปประกอบได้ไม่เกิน 1 รูป','error');return;}
     if(files.some(f=>f.size<1||f.size>MAX_INPUT)){message('แนบรูปขนาดไม่เกิน 25 MB ต่อรูป หรือลองเลือกภาพที่เล็กลง','error');return;}
     const collaborators=[...peers.values()].filter(p=>p.check.checked).map(p=>({employeeKey:p.key,assignmentKey:p.topic.value}));
     if(collaborators.some(p=>!peers.get(p.employeeKey).assignments.some(a=>a.key===p.assignmentKey))){message('เลือกหัวข้อ PA ให้ผู้ร่วมงานแต่ละคน','error');return;}
     requestId ||= nextRequestId();
     const turn=generation, selectedName=getReporter(), authorAssignmentKey=assignment.value, activeEmployee=employeeKey,
       selectedEndpoint=endpoint, clientRequestId=requestId;
-    pending=true;send.disabled=true;gate.disabled=true;message('กำลังเตรียมรูป… กรุณาเปิดหน้านี้ไว้');
+    pending=true;send.disabled=true;gate.disabled=true;message(files.length?'กำลังเตรียมรูป… กรุณาเปิดหน้านี้ไว้':'กำลังส่งรายงาน… กรุณาเปิดหน้านี้ไว้');
     let attempted=false;
     try{
       const attached=prepared?.id===clientRequestId?prepared.photos:await encodePhotos(files);

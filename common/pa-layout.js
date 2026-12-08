@@ -865,7 +865,8 @@
 
   async function renderDrivePhotos(evidence,data,value,turn){
     const month=data._renderPeriod.month, endpoint=window.UnifiedApi.endpoint();
-    const jobs=[...evidence].flatMap(([topic,list])=>list.map(report=>({topic,report})));
+    const jobs=[...evidence].flatMap(([topic,list])=>list.filter(report=>report.hasPhoto!==false).map(report=>({topic,report})));
+    if(!jobs.length){setAvailability(true,'รายงานพร้อมข้อความ ไม่มีรูปหลักฐาน');return;}
     const refs=new Map();
     let missing=0, cursor=0, stopped=false, timer;
     const current=()=>epoch===turn&&location.hash==='#pa-online';
