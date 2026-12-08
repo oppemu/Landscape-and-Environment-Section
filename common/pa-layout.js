@@ -731,7 +731,7 @@
       if(result.complete&&monthSession===session&&!document.hidden)warmAdjacent(api,endpoint,value,pages,month,current,session);
     }catch(error){
       mediaFailed=true;
-      if(!current())return;
+      if(!current()||document.hidden)return;
       if(['ACCESS_DENIED','UNAUTHENTICATED','PA_WORK_PHOTOS_UNAVAILABLE','CONFIG_CHANGED'].includes(error?.code)){
         clearMonths();renderPages(pages,data);
       }
@@ -860,7 +860,59 @@
     });
     addEventListener('pagehide',()=>{clearMonths();evidenceRequests.clear();if(selectedName)invalidate();});
     addEventListener('mu:data-changed',clearMonths);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMonths();});
+    function makeVisibilityResume({ readPendingKey, purge, isSameSelection, resume }) {
+      let wasHidden = false;
+      let pending = null;
+    
+      const toScope = (raw) => {
+        if (!raw || typeof raw !== "object") return null;
+        if (typeof raw.owner !== "string" || !raw.owner) return null;
+        if (typeof raw.period !== "string" || !raw.period) return null;
+        if (typeof raw.epoch !== "number" || !Number.isFinite(raw.epoch)) return null;
+        if (typeof raw.profile !== "string" || !raw.profile) return null;
+        if (typeof raw.endpoint !== "string" || !raw.endpoint) return null;
+        return {
+          owner: raw.owner,
+          period: raw.period,
+          epoch: raw.epoch,
+          profile: raw.profile,
+          endpoint: raw.endpoint,
+        };
+      };
+    
+      return (hidden) => {
+        const isHidden = Boolean(hidden);
+        if (isHidden) {
+          if (!wasHidden) {
+            wasHidden = true;
+            purge();
+            pending = toScope(readPendingKey());
+          }
+          return;
+        }
+    
+        if (!wasHidden) return;
+        wasHidden = false;
+    
+        const captured = pending;
+        pending = null;
+        if (!captured) return;
+    
+        if (isSameSelection(captured)) {
+          resume(captured);
+        }
+      };
+    }
+    const onPaVisibility = makeVisibilityResume({
+      readPendingKey: () => location.hash === '#pa-online' && selectedName && mount.dataset.templateAvailable !== 'true'
+        ? { owner: selectedName, period: reportPeriod().month, epoch, profile: paProfileName(), endpoint: window.UnifiedApi?.endpoint?.() }
+        : null,
+      purge: clearMonths,
+      isSameSelection: s => location.hash === '#pa-online' && selectedName === s.owner && reportPeriod().month === s.period &&
+        epoch === s.epoch && paProfileName() === s.profile && window.UnifiedApi?.endpoint?.() === s.endpoint && mount.dataset.templateAvailable !== 'true',
+      resume: s => { void selectTemplate(s.owner); }
+    });
+    document.addEventListener('visibilitychange', () => onPaVisibility(document.hidden));
   }
 
   async function renderDrivePhotos(evidence,data,value,turn){
