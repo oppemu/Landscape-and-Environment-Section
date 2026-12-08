@@ -115,9 +115,9 @@
               <label for="pa-work-assignment">งานตามที่ได้รับมอบหมาย</label>
               <select id="pa-work-assignment" required><option value="">เลือกงาน</option></select>
               <label for="pa-work-description">รายละเอียดการปฏิบัติงาน</label>
-              <textarea id="pa-work-description" rows="4" maxlength="1500" required></textarea>
-              <label for="pa-work-photos">รูปประกอบการปฏิบัติงาน (1 รูป)</label>
-              <input id="pa-work-photos" type="file" accept="image/jpeg,image/png" aria-describedby="pa-work-photo-hint" required>
+              <textarea id="pa-work-description" rows="4" maxlength="1500"></textarea>
+              <label for="pa-work-photos">รูปประกอบการปฏิบัติงาน (ไม่เกิน 1 รูป)</label>
+              <input id="pa-work-photos" type="file" accept="image/jpeg,image/png" aria-describedby="pa-work-photo-hint">
               <small id="pa-work-photo-hint">แนบ 1 รูป ไม่เกิน 25 MB ระบบย่อรูปก่อนส่ง</small>
               <fieldset id="pa-work-collaborators" class="pa-work-collaborators">
                 <legend>ผู้ร่วมปฏิบัติงาน (เลือกได้หลายคน)</legend>
@@ -433,7 +433,7 @@
 <script type="application/json" data-app-feature="report" data-app-src="common/report-preview.js"></script>
     <script src="common/bank-import-parser.js"></script>
     <script src="common/bank-direct-open.js?v=20261203-bank-confirm"></script>
-    <script src="common/module-host.js?v=paint-first-20261205"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-api-transport.js?v=1"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-online.js?v=6"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-pagination.js?v=pa-work-details-20261127"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-evidence.js?v=pa-inline-20261206"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-draft.js?v=pa-mobile-desktop-preview-20261130"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-bulk.js?v=1"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-layout.js?v=pa-media-retry-20261208"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-layout-pdf.js?v=pa-bulk-20261206"></script><script type="application/json" data-app-feature="paWork" data-app-src="common/pa-work.js?v=20261206-roster"></script>
+    <script src="common/module-host.js?v=paint-first-20261205"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-api-transport.js?v=1"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-online.js?v=6"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-pagination.js?v=pa-work-details-20261127"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-evidence.js?v=pa-optional-20261208"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-draft.js?v=pa-mobile-desktop-preview-20261130"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-bulk.js?v=1"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-layout.js?v=pa-optional-20261208"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-layout-pdf.js?v=pa-bulk-20261206"></script><script type="application/json" data-app-feature="paWork" data-app-src="common/pa-work.js?v=pa-optional-20261208"></script>
     <script src="common/profile-controller.js?v=staff-instant-20261122"></script>
 
     <script type="application/json" data-app-feature="landscape" data-app-src="modules/contractor-landscape/work-options.js"></script>
