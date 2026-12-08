@@ -511,11 +511,22 @@
   const evidenceRequests=new Map();
   function requestEvidence(api,key,value,month,endpoint,pages,current,onBatch){
     if(evidenceRequests.has(key))return evidenceRequests.get(key);
-    const pending=window.PaEvidence.monthlyPhotoMedia((offset,snapshot)=>{
-      let timer;
-      const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('PA photo batch timeout')),22000);});
-      return Promise.race([api.request({action:'paWorkReportPhotoMedia',selectedName:value,month,
-        photoPageVersion:2,includeWorkDetails:true,photoOffset:offset,photoSnapshot:snapshot},endpoint),timeout]).finally(()=>clearTimeout(timer));
+    const pending=window.PaEvidence.monthlyPhotoMedia(async (offset,snapshot)=>{
+      const payload={action:'paWorkReportPhotoMedia',selectedName:value,month,
+        photoPageVersion:2,includeWorkDetails:true,photoOffset:offset,photoSnapshot:snapshot};
+      const isTransient=err=>{
+        if(err?.code)return ['OUTCOME_UNCERTAIN','CONNECT_TIMEOUT','TIMEOUT','NETWORK_ERROR'].includes(err.code);
+        return err?.name==='TimeoutError'||err?.name==='AbortError'||
+          (err instanceof TypeError&&/fetch|network|failed to load/i.test(err.message));
+      };
+      for(let attempt=0;attempt<2;attempt++){
+        try{return await api.request(payload,endpoint,45000);}
+        catch(err){
+          if(attempt===1||!current()||!isTransient(err))throw err;
+          await new Promise(resolve=>setTimeout(resolve,350));
+          if(!current())throw err;
+        }
+      }
     },{month,displayName:value,pages,continueLoading:current,onBatch}).finally(()=>{
       if(evidenceRequests.get(key)===pending)evidenceRequests.delete(key);
     });
