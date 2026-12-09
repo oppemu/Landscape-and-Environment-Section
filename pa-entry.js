@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const route = document.body.dataset.paRoute;
   if (!route) {
+    document.querySelectorAll('a[href="#pa-work-report"]').forEach((a) => { a.href = new URL('pa-submit.html', window.location.href).href; });
     const frame = $("pa-online-frame");
     if (!frame) return;
     const sync = () => {

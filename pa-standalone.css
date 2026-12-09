@@ -63,3 +63,24 @@ body[data-pa-route] .pa-inline-profile #profile-chip:focus-visible {
 }
 body[data-pa-route] .pa-inline-profile #profile-initial {display:none;}
 @media print {body[data-pa-route] .pa-inline-profile {display:none!important;}}
+
+@font-face {
+  font-family: 'TH Sarabun New';
+  src: url('assets/report-reference/fonts/THSarabunNew.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'TH Sarabun New';
+  src: url('assets/report-reference/fonts/THSarabunNewBold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+body[data-pa-route="pa-online"] #pa-layout .pa-paper,
+body[data-pa-route="pa-online"] #pa-layout .pa-paper *,
+body[data-pa-route="pa-online"] #pa-layout .pa-paper *::before,
+body[data-pa-route="pa-online"] #pa-layout .pa-paper *::after {
+  font-family: 'TH Sarabun New', sans-serif !important;
+}
