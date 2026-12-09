@@ -132,7 +132,15 @@
       if(paperForm&&key.startsWith('report:'))inlineWork.set(key.slice(7),items);
       else combined.set(key,[...items,...(combined.get(key)||[])]);
     }
-    const mainLayout=paperForm?[...definitions.map((p,i)=>({...p,number:i+1})),...(nirReport?[]:window.PaPagination.paperEvidenceAppendix(definitions,photosOnly))]:window.PaPagination.paginate(definitions,combined);
+    const topicPages=new Map();
+    if(nirReport)for(const {rows,widths} of definitions)for(const row of rows){
+      const topic=row.reportKey, prior=topicPages.get(topic);
+      if(prior){
+        prior.rows[0].agreement.push(...(row.continued?row.agreement.slice(1):row.agreement));
+        prior.rows[0].target.push(...(row.target||[]));
+      }else topicPages.set(topic,{widths,topic,rows:[{...row,agreement:[...row.agreement],target:[...(row.target||[])]}],number:topicPages.size+1});
+    }
+    const mainLayout=nirReport?[...topicPages.values()]:paperForm?[...definitions.map((p,i)=>({...p,number:i+1})),...window.PaPagination.paperEvidenceAppendix(definitions,photosOnly)]:window.PaPagination.paginate(definitions,combined);
     // For older templates without the exact assignment row, preserve its heading
     // in a continuation page of the report, rather than assigning it to a different task.
     if(preparedWork)for(const [key,items] of preparedWork){
@@ -236,7 +244,7 @@
     pages.append(page);
   });
     if(template?.name&&pages.lastElementChild){
-      let last=paperForm?pages.children[definitions.length-1]:pages.lastElementChild;
+      let last=paperForm?pages.children[(nirReport?topicPages.size:definitions.length)-1]:pages.lastElementChild;
       if(!paperForm&&(last.querySelector('.pa-proof-item')||last.querySelectorAll('tbody td > :not(.pa-proof)').length>12)){
         last=node('article',{class:'pa-paper pa-signature-only','aria-label':'หน้าลงนาม','data-topic':'signature','data-continuation':'false'});
         last.append(node('footer',{class:'pa-paper-foot'},String(layout.length+1)));pages.append(last);
