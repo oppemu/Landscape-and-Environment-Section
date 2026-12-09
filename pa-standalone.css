@@ -42,3 +42,24 @@
   body[data-pa-route="pa-online"] #pa-layout #pa-layout-bulk{grid-area:3/2}
 }
 @media print{.pa-report-header,.pa-embed-toolbar{display:none!important}.pa-report-main{margin:0!important;padding:0!important;max-width:100%!important}}
+
+/* PA web typography and compact profile selector. */
+body[data-pa-route], body[data-pa-route] *,
+body[data-pa-route] *::before, body[data-pa-route] *::after,
+body[data-pa-route] ::placeholder, body[data-pa-route] ::file-selector-button {
+  font-family: 'Anuphan', sans-serif !important;
+}
+body[data-pa-route] .pa-inline-profile {
+  display:flex; justify-content:flex-end; align-items:center;
+  max-width:1020px; margin:0 auto .375rem;
+}
+body[data-pa-route] .pa-inline-profile #profile-chip {
+  appearance:none; background:transparent; border:0; box-shadow:none;
+  color:#245a43; font-size:.875rem; line-height:1.25; padding:.45rem .6rem;
+  border-radius:.375rem; cursor:pointer; text-decoration:underline; min-height:36px;
+}
+body[data-pa-route] .pa-inline-profile #profile-chip:focus-visible {
+  outline:2px solid currentColor; outline-offset:2px;
+}
+body[data-pa-route] .pa-inline-profile #profile-initial {display:none;}
+@media print {body[data-pa-route] .pa-inline-profile {display:none!important;}}
