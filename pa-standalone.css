@@ -87,12 +87,12 @@ body[data-pa-route="pa-online"] #pa-layout .pa-paper *::after {
 
 /* PA pane uses the app's page scroll instead of a second framed scroller. */
 @media screen {
-  #main > #pa-online-view.pa-embed-shell {
+  #main > :is(#pa-online-view,#pa-work-view).pa-embed-shell {
     box-sizing:border-box; width:100%; max-width:none; margin:0;
     padding:clamp(8px,1.5vw,24px);
     border:0; border-radius:0; box-shadow:none; background:transparent;
   }
-  #main > #pa-online-view.pa-embed-shell > #pa-online-frame {
+  #main > :is(#pa-online-view,#pa-work-view).pa-embed-shell > .pa-embed-frame {
     display:block; width:100%; max-width:none; height:65vh; min-height:0; max-height:none;
     margin:0; padding:0; border:0; border-radius:0; background:transparent;
   }
@@ -101,7 +101,7 @@ body[data-pa-route="pa-online"] #pa-layout .pa-paper *::after {
   }
   body.pa-embedded .pa-report-shell,
   body.pa-embedded #main.pa-report-main,
-  body.pa-embedded #main > #pa-online-view {
+  body.pa-embedded #main > :is(#pa-online-view,#pa-work-view) {
     box-sizing:border-box; width:100%; max-width:none; min-height:0;
     margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
   }
@@ -110,9 +110,11 @@ body[data-pa-route="pa-online"] #pa-layout .pa-paper *::after {
 }
 
 @media screen {
-  #main:has(> #pa-online-view.pa-embed-shell:not([hidden])) {padding-inline:0;}
+  #main:has(> :is(#pa-online-view,#pa-work-view).pa-embed-shell:not([hidden])) {padding-inline:0;}
   html:has(> body.pa-embedded) {overflow-y:hidden;}
   body.pa-embedded :is(#profile-dialog,#change-dialog)[open] {
     top:16px; bottom:auto; margin-block:0;
   }
 }
+
+body.pa-embedded[data-pa-route="pa-work-report"] .pa-inline-profile{display:none;}
