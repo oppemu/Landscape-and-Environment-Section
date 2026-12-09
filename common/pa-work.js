@@ -45,7 +45,7 @@
   function resetDraft(){form.reset();resetWorkDate();}
   resetWorkDate();
   form.addEventListener('submit',event=>event.preventDefault());
-  const onRoute=()=>location.hash==='#pa-work-report';
+  const onRoute=()=>location.hash==='#pa-work-report' && (window.HubPaWorkRouteActive?.() ?? true);
   const getReporter=()=>{
     try{
       const value=window.HubSelectedProfile?.get?.()?.name;
@@ -209,6 +209,8 @@
     finally{if(turn===generation){pending=false;send.disabled=false;gate.disabled=false;}}
   });
   window.addEventListener('hashchange',enter);
+  window.addEventListener('mu:pa-host-route',enter);
+  window.addEventListener('mu:pa-host-reset',reset);
   window.addEventListener('mu:profile-changed',enter);
   if(onRoute())enter();
 })();
