@@ -51,7 +51,6 @@
     '#report': ['report', 'report-view', 'import-status'],
     '#report-landscape': ['landscape', 'landscape-report-view', null],
     '#pa-online': ['pa', 'pa-online-view', 'pa-template-status'],
-    '#pa-work-report': ['paWork', 'pa-work-view', 'pa-work-status'],
   };
   function area() {
     if ($('dashboard-overview') && !$('dashboard-overview').hidden) {
@@ -114,9 +113,10 @@
   }
   const reportBridge = {enter: () => report?.enter(), hasData: () => Boolean(report?.hasData())};
   const profile = HubProfileController.create({
-    hasWork: () => host.hasDrafts() || reportBridge.hasData(),
+    hasWork: () => host.hasDrafts() || reportBridge.hasData() || window.HubPaEntry?.hasDraft(),
     resetWork: () => {
       host.reset();
+      window.HubPaEntry?.reset();
       report?.reset();
       window.HubLandscapeReport?.reset();
       window.HubDashboard?.reset?.();
