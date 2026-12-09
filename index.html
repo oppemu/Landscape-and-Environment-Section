@@ -25,7 +25,7 @@
     <link rel="stylesheet" href="report.css?v=20261121-waste-edit" />
   <script src="common/thai-date.js" defer></script><link rel="stylesheet" href="common/theme-unified.css"><link rel="stylesheet" href="common/popup-select.css">
 <script src="common/popup-select.js" defer></script>
-<link rel="stylesheet" href="common/popup-theme.css"><script src="common/popup-theme.js" defer></script><link rel="stylesheet" href="common/file-picker.css"><link rel="stylesheet" href="common/pe-visual-theme.css?v=2"><link rel="stylesheet" href="common/settings.css"><link rel="stylesheet" href="common/dashboard.css?v=2.4.103" /><link rel="stylesheet" href="common/desktop-layout.css?v=5"><link rel="stylesheet" href="common/knowledge-home.css?v=landscape-news-20261126"><style>@media(max-width:899.98px){#overview .lh-quick .lh-desktop{display:none!important}}</style><link rel="stylesheet" href="common/eco-navigation.css?v=9"><link rel="stylesheet" href="common/forms-theme.css?v=1"><link rel="stylesheet" href="common/dashboard-forest.css?v=20261203-dashboard"><link rel="stylesheet" href="common/dashboard-executive.css?v=20261206-equal-frames"><link rel="stylesheet" href="common/pa-online.css?v=pa-bulk-20261206"><link rel="stylesheet" href="common/pa-work.css?v=mobile-send-20261123"><style>.lh-news .lh-hero{height:clamp(360px,37vw,430px);min-height:0;grid-template-rows:minmax(0,1fr)}.lh-news .lh-media{height:100%;min-height:0}.lh-news .lh-copy{min-height:0;padding:clamp(16px,3vw,36px);gap:9px}.lh-news .lh-copy h2,.lh-news .lh-copy p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.lh-news .lh-copy h2{font-size:clamp(23px,3vw,37px)}@media(max-width:760px){.lh-news .lh-hero{height:auto;grid-template-rows:auto 218px}.lh-news .lh-media{height:auto;aspect-ratio:16/9}.lh-news .lh-copy{box-sizing:border-box;height:218px;padding:14px}}</style><link rel="stylesheet" href="common/cinematic-home.css?v=20261130"></head>
+<link rel="stylesheet" href="common/popup-theme.css"><script src="common/popup-theme.js" defer></script><link rel="stylesheet" href="common/file-picker.css"><link rel="stylesheet" href="common/pe-visual-theme.css?v=2"><link rel="stylesheet" href="common/settings.css"><link rel="stylesheet" href="common/dashboard.css?v=2.4.103" /><link rel="stylesheet" href="common/desktop-layout.css?v=5"><link rel="stylesheet" href="common/knowledge-home.css?v=landscape-news-20261126"><style>@media(max-width:899.98px){#overview .lh-quick .lh-desktop{display:none!important}}</style><link rel="stylesheet" href="common/eco-navigation.css?v=9"><link rel="stylesheet" href="common/forms-theme.css?v=1"><link rel="stylesheet" href="common/dashboard-forest.css?v=20261203-dashboard"><link rel="stylesheet" href="common/dashboard-executive.css?v=20261206-equal-frames"><link rel="stylesheet" href="common/pa-online.css?v=pa-bulk-20261206"><link rel="stylesheet" href="common/pa-work.css?v=mobile-send-20261123"><style>.lh-news .lh-hero{height:clamp(360px,37vw,430px);min-height:0;grid-template-rows:minmax(0,1fr)}.lh-news .lh-media{height:100%;min-height:0}.lh-news .lh-copy{min-height:0;padding:clamp(16px,3vw,36px);gap:9px}.lh-news .lh-copy h2,.lh-news .lh-copy p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.lh-news .lh-copy h2{font-size:clamp(23px,3vw,37px)}@media(max-width:760px){.lh-news .lh-hero{height:auto;grid-template-rows:auto 218px}.lh-news .lh-media{height:auto;aspect-ratio:16/9}.lh-news .lh-copy{box-sizing:border-box;height:218px;padding:14px}}</style><link rel="stylesheet" href="common/cinematic-home.css?v=20261130"><link rel="stylesheet" href="pa-standalone.css?v=pa-split-20261209"></head>
   <body class="profile-required">
     <a class="skip" href="#main">ข้ามไปเนื้อหา</a>
     <div class="app-shell">
@@ -131,30 +131,10 @@
             </div>
           </form>
         </section>
-        <section id="pa-online-view" class="pa-online-card" aria-labelledby="pa-layout-title" hidden>
-          <section id="pa-layout" aria-labelledby="pa-layout-title">
-            <h1 id="pa-layout-title" class="pa-layout-sr">แบบรายงาน PA งานภูมิทัศน์</h1>
-            <div class="pa-layout-name">
-              <div class="pa-toolbar-field pa-toolbar-name">
-                <label for="pa-layout-name">ชื่อเจ้าของรายงาน</label>
-                <input id="pa-layout-name" type="search" autocomplete="off" maxlength="120" placeholder="พิมพ์ชื่อหรือนามสกุล" aria-label="พิมพ์ชื่อบุคลากรงานภูมิทัศน์" aria-controls="pa-layout-options" aria-expanded="false">
-                <div id="pa-layout-options" class="pa-layout-options" hidden></div>
-              </div>
-              <div class="pa-toolbar-field pa-toolbar-period">
-                <label id="pa-layout-period-label" for="pa-layout-period">เดือนที่แสดง</label>
-                <input type="month" id="pa-layout-period" min="2000-01" max="2099-12" required>
-              </div>
-              <p id="pa-template-status" role="status" aria-live="polite" hidden></p>
-              <button id="pa-layout-print" class="button" type="button" disabled>พิมพ์ / บันทึกเป็น PDF</button>
-              <button id="pa-layout-bulk" class="button" type="button" disabled>ดาวน์โหลด PA ทั้งหมด (ZIP)</button>
-              <p id="pa-layout-bulk-status" role="status" aria-live="polite" hidden></p>
-              <p id="pa-layout-pdf-error" role="alert" hidden>ดาวน์โหลด PDF ไม่สำเร็จ กรุณาลองใหม่</p>
-            </div>
-            <div class="pa-paper-view" role="group" aria-label="ตัวอย่างแบบรายงาน PA 13 หน้า">
-              <div id="pa-layout-pages"></div>
-            </div>
-          </section>
-        </section>
+        <section id="pa-online-view" class="pa-embed-shell" hidden aria-label="ดาวน์โหลด PA ออนไลน์">
+<div class="pa-embed-toolbar"><a class="button" href="pa-report.html#pa-online" target="_blank" rel="noopener">เปิดหน้าดาวน์โหลดแยก</a></div>
+<iframe id="pa-online-frame" class="pa-embed-frame" data-src="pa-report.html?embed=1#pa-online" title="ดาวน์โหลดรายงาน PA" loading="lazy"></iframe>
+</section>
         <section id="settings-view" aria-labelledby="settings-title" hidden>
           <h1 id="settings-title">ตั้งค่า</h1>
           <section class="pwa-actions" aria-label="ติดตั้งและอัปเดตแอพ">
@@ -433,7 +413,7 @@
 <script type="application/json" data-app-feature="report" data-app-src="common/report-preview.js"></script>
     <script src="common/bank-import-parser.js"></script>
     <script src="common/bank-direct-open.js?v=20261203-bank-confirm"></script>
-    <script src="common/module-host.js?v=paint-first-20261205"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-api-transport.js?v=1"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-online.js?v=6"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-pagination.js?v=pa-work-details-20261127"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-evidence.js?v=pa-optional-20261208"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-draft.js?v=pa-mobile-desktop-preview-20261130"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-bulk.js?v=1"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-layout.js?v=pa-resume-20261208a"></script><script type="application/json" data-app-feature="pa" data-app-src="common/pa-layout-pdf.js?v=pa-bulk-20261206"></script><script type="application/json" data-app-feature="paWork" data-app-src="common/pa-work.js?v=pa-optional-20261208"></script>
+    <script src="common/module-host.js?v=paint-first-20261205"></script><script type="application/json" data-app-feature="paWork" data-app-src="common/pa-work.js?v=pa-optional-20261208"></script>
     <script src="common/profile-controller.js?v=staff-instant-20261122"></script>
 
     <script type="application/json" data-app-feature="landscape" data-app-src="modules/contractor-landscape/work-options.js"></script>
@@ -441,5 +421,5 @@
     <script src="app.js?v=paint-first-20261205"></script><script src="landscape-guest-gallery.js?v=pa-gallery-20261130" defer></script><script src="landscape-home.js?v=pa-gallery-20261130" defer></script><script src="common/cinematic-home.js?v=20261130" defer></script>
     <script src="common/sidebar.js"></script>
     <script src="common/pwa.js"></script>
-  </body>
+  <script src="pa-entry.js?v=pa-split-20261209" defer></script></body>
 </html>

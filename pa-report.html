@@ -4,14 +4,14 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self' data: blob:; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com/thumbnail https://lh3.googleusercontent.com https://science.mahidol.ac.th/news/wp-content/uploads/2021/05/May64-19-09-768x576.jpg https://inmu.mahidol.ac.th/th/wp-content/uploads/2024/06/050667_2-1024x683.jpg; connect-src 'self' http://127.0.0.1:17843 https://script.googleapis.com https://accounts.google.com/gsi/ https://script.google.com/macros/s/AKfycbz888TlLaIEN3fcj0lGf7vHKUgWibMZapSkmtyxErdfWub5oXx9aA-m78ZLGW-yYoNPRQ/exec https://script.googleusercontent.com/macros/echo; frame-src 'self' blob: https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'"
     />
-<title>รายงาน PA | งานภูมิทัศน์และสิ่งแวดล้อม</title>
+<title>ดาวน์โหลดรายงาน PA | งานภูมิทัศน์และสิ่งแวดล้อม</title>
 <link rel="stylesheet" href="app.css?v=4">
 <link rel="stylesheet" href="common/pa-online.css?v=pa-bulk-20261206">
 <link rel="stylesheet" href="common/pa-work.css?v=mobile-send-20261123">
-<link rel="stylesheet" href="pa-standalone.css">
-</head><body>
-<div class="app-shell pa-report-shell"><header class="pa-report-header"><div class="pa-report-header-bar"><h1>รายงาน PA</h1><button type="button" class="button pa-profile-chip" id="profile-chip"><span id="profile-initial">?</span> <span id="profile-short">ใส่ชื่อ</span></button><button type="button" id="module-profile" hidden></button><button type="button" id="nav-profile" hidden></button><span id="module-profile-name" hidden></span></div>
-<nav class="pa-report-tabs" aria-label="ประเภทหน้า PA"><a href="#pa-online" data-pa-tab="#pa-online">ดาวน์โหลดรายงาน</a><a href="#pa-work-report" data-pa-tab="#pa-work-report">ส่งรายงาน</a></nav></header>
+<link rel="stylesheet" href="pa-standalone.css?v=pa-split-20261209">
+</head><body data-pa-route="pa-online">
+<div class="app-shell pa-report-shell"><header class="pa-report-header"><div class="pa-report-header-bar"><h1>ดาวน์โหลดรายงาน PA</h1><button type="button" class="button pa-profile-chip" id="profile-chip"><span id="profile-initial">?</span> <span id="profile-short">ใส่ชื่อ</span></button><button type="button" id="module-profile" hidden></button><button type="button" id="nav-profile" hidden></button><span id="module-profile-name" hidden></span></div>
+</header>
 <main id="main" class="pa-report-main"><p id="profile-storage-status" role="status" class="profile-storage-status" hidden></p>
 <section id="pa-online-view" class="pa-online-card" aria-labelledby="pa-layout-title" hidden>
           <section id="pa-layout" aria-labelledby="pa-layout-title">
@@ -37,35 +37,7 @@
             </div>
           </section>
         </section>
-<section id="pa-work-view" class="pa-online-card" aria-labelledby="pa-work-title" hidden>
-          <a href="#pa-online">กลับหน้าดาวน์โหลดรายงาน</a>
-          <h1 id="pa-work-title">รายงานPA</h1>
-          <p id="pa-work-status" role="status" aria-live="polite">ยังไม่ได้เชื่อมระบบรายงานการปฏิบัติงาน จึงยังส่งรายงานไม่ได้</p>
-          <p id="pa-work-identity" hidden></p>
-          <form id="pa-work-form" autocomplete="off" novalidate>
-            <fieldset id="pa-work-fields" disabled>
-              <legend>ข้อมูลการปฏิบัติงาน</legend>
-              <label for="pa-work-date">วันที่ปฏิบัติงาน</label>
-              <input id="pa-work-date" type="date" required>
-              <label for="pa-work-assignment">งานตามที่ได้รับมอบหมาย</label>
-              <select id="pa-work-assignment" required><option value="">เลือกงาน</option></select>
-              <label for="pa-work-description">รายละเอียดการปฏิบัติงาน (ไม่บังคับ)</label>
-              <textarea id="pa-work-description" rows="4" maxlength="1500"></textarea>
-              <label for="pa-work-photos">รูปประกอบการปฏิบัติงาน (ไม่บังคับ)</label>
-              <input id="pa-work-photos" type="file" accept="image/jpeg,image/png" aria-describedby="pa-work-photo-hint">
-              <small id="pa-work-photo-hint">แนบได้ 1 รูป ไม่เกิน 25 MB ระบบย่อรูปก่อนส่ง</small>
-              <fieldset id="pa-work-collaborators" class="pa-work-collaborators">
-                <legend>ผู้ร่วมปฏิบัติงาน (เลือกได้หลายคน)</legend>
-                <p>ติ๊กเฉพาะคนที่ทำงานด้วย รายงานจะเข้า PA ของคนที่เลือกด้วย ถ้าทำคนเดียวไม่ต้องติ๊ก</p>
-                <div id="pa-work-peer-list"></div>
-              </fieldset>
-            </fieldset>
-            <div id="pa-work-actions">
-              <p id="pa-work-send-status" role="status" aria-live="polite" aria-atomic="true">กำลังเปิดระบบส่งรายงาน หากปุ่มไม่พร้อมให้รีเฟรชหน้า</p>
-              <button id="pa-work-send" class="button" type="submit" aria-describedby="pa-work-send-status" disabled>ส่งรายงานการปฏิบัติงาน</button>
-            </div>
-          </form>
-        </section>
+
 </main></div>
 <dialog id="profile-dialog" aria-labelledby="profile-title">
       <form id="profile-form">
@@ -110,11 +82,10 @@
 <script src="common/profile.js" defer></script>
 <script src="config/app-config.js?v=pa-ready1" defer></script>
 <script src="common/profile-controller.js?v=staff-instant-20261122" defer></script>
-<script src="common/form-photo.js?v=20261203-photo-55kb" defer></script>
 <script src="common/unified-client.js?v=20261203-bank-confirm" defer></script>
 <script src="common/report-analytics.js" defer></script>
 <script src="common/report-pdf.js?v=20261206-report-json1" defer></script>
-<script src="pa-entry.js" defer></script>
+<script src="pa-entry.js?v=pa-split-20261209" defer></script>
 <script src="common/pa-api-transport.js?v=1" defer></script>
 <script src="common/pa-online.js?v=6" defer></script>
 <script src="common/pa-pagination.js?v=pa-work-details-20261127" defer></script>
@@ -123,5 +94,4 @@
 <script src="common/pa-bulk.js?v=1" defer></script>
 <script src="common/pa-layout.js?v=pa-resume-20261208a" defer></script>
 <script src="common/pa-layout-pdf.js?v=pa-bulk-20261206" defer></script>
-<script src="common/pa-work.js?v=pa-optional-20261208" defer></script>
 </body></html>
