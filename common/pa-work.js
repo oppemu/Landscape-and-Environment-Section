@@ -148,7 +148,7 @@
       for(const x of data.assignments){choices.set(x.key,x.label);assignment.add(new Option(x.label,x.key));}
       if(data.peers.length){peerList.replaceChildren();for(const p of data.peers)addPeer(p);}
       else if(peerList.firstElementChild)peerList.firstElementChild.textContent='ไม่มีรายชื่อผู้ร่วมงานให้เลือก ส่งรายงานของตัวเองได้ตามปกติ';
-      gate.disabled=false;status.textContent='ใช้ชื่อที่เลือกในแอปเป็นชื่อผู้รายงาน';message('');
+      gate.disabled=false;status.textContent='';message('');
      }catch(error){
       if(turn!==generation||!onRoute())return;
       connection(error?.code==='PA_WORK_UNAVAILABLE'
