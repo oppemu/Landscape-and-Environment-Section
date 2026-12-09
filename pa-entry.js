@@ -6,6 +6,28 @@
     document.querySelectorAll('a[href="#pa-work-report"]').forEach((a) => { a.href = new URL('pa-submit.html', window.location.href).href; });
     const frame = $("pa-online-frame");
     if (!frame) return;
+
+    let shellObserver;
+    let resizeFrame = () => {};
+    frame.addEventListener("load", () => {
+      shellObserver?.disconnect();
+      resizeFrame = () => {};
+      const shell = frame.contentDocument?.querySelector("body.pa-embedded .pa-report-shell");
+      if (!shell) return;
+      resizeFrame = () => {
+        const height = Math.ceil(shell.getBoundingClientRect().height);
+        if (!Number.isFinite(height) || height < 1) return;
+        const target = Math.max(420, height + 24) + "px";
+        if (frame.style.height !== target) frame.style.height = target;
+      };
+      resizeFrame();
+      if (typeof ResizeObserver === "function") {
+        shellObserver = new ResizeObserver(resizeFrame);
+        shellObserver.observe(shell);
+      }
+    });
+    window.addEventListener("resize", () => resizeFrame());
+
     const sync = () => {
       if (location.hash === "#pa-online" && !frame.hasAttribute("src")) frame.src = frame.dataset.src;
     };

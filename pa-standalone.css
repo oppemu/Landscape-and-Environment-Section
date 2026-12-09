@@ -84,3 +84,35 @@ body[data-pa-route="pa-online"] #pa-layout .pa-paper *::before,
 body[data-pa-route="pa-online"] #pa-layout .pa-paper *::after {
   font-family: 'TH Sarabun New', sans-serif !important;
 }
+
+/* PA pane uses the app's page scroll instead of a second framed scroller. */
+@media screen {
+  #main > #pa-online-view.pa-embed-shell {
+    box-sizing:border-box; width:100%; max-width:none; margin:0;
+    padding:clamp(8px,1.5vw,24px);
+    border:0; border-radius:0; box-shadow:none; background:transparent;
+  }
+  #main > #pa-online-view.pa-embed-shell > #pa-online-frame {
+    display:block; width:100%; max-width:none; height:65vh; min-height:0; max-height:none;
+    margin:0; padding:0; border:0; border-radius:0; background:transparent;
+  }
+  body.pa-embedded {
+    width:100%; min-height:0; margin:0; padding:0; background:transparent;
+  }
+  body.pa-embedded .pa-report-shell,
+  body.pa-embedded #main.pa-report-main,
+  body.pa-embedded #main > #pa-online-view {
+    box-sizing:border-box; width:100%; max-width:none; min-height:0;
+    margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
+  }
+  body.pa-embedded #pa-layout :is(.pa-layout-name,.pa-paper-view),
+  body.pa-embedded .pa-inline-profile {max-width:1280px;}
+}
+
+@media screen {
+  #main:has(> #pa-online-view.pa-embed-shell:not([hidden])) {padding-inline:0;}
+  html:has(> body.pa-embedded) {overflow-y:hidden;}
+  body.pa-embedded :is(#profile-dialog,#change-dialog)[open] {
+    top:16px; bottom:auto; margin-block:0;
+  }
+}
