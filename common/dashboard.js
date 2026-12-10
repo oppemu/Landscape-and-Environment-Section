@@ -6,7 +6,7 @@ function chartYearRange(months){const first=Number(months[0].slice(0,4))+543,las
 const categories=[
  {id:'waste',title:'จัดการขยะ',routes:['food','bank-import','incident'],note:''},
  {id:'humus',title:'ปุ๋ยฮิวมัส',routes:['fresh','humusprod','humusquality','sale'],note:''},
- {id:'green',title:'พื้นที่สีเขียว',routes:['contractor-landscape','tree'],note:'รายงานบริษัทและทะเบียนต้นไม้'},
+ {id:'green',title:'พื้นที่สีเขียว',routes:['tree'],note:'ทะเบียนต้นไม้'},
  {id:'service',title:'บริการจัดตกแต่ง / โรงเรือน',routes:[],note:'ยังไม่มีฟอร์มบริการและโรงเรือนในชุดนี้'},
  {id:'materials',title:'วัสดุ / น้ำมัน',routes:['inventory'],note:'ใช้งานคลังและยืมคืนได้ · ฟอร์มน้ำมันยังไม่เปิดใช้งาน'},
  {id:'executive',title:'รายงานผู้บริหาร',routes:['report'],note:'เลือกเดือนและปีเพื่อดาวน์โหลดรายงานจากชีต'}
