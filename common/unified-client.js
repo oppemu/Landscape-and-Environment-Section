@@ -64,6 +64,12 @@
   });
   // ฟอร์มย่อยใช้ช่องส่งของ parent เดียวกัน; timeout คือยังไม่ทราบผล ไม่ใช่หลักฐานว่าชีตไม่ได้รับ
   function request(req, expectedEndpoint, waitMs=45000) {
+    // Company intake is retired and its verified empty source tab is being removed.
+    // The landscape report still reads tree and incident data from its normal sources.
+    if (req?.module === 'contractor-landscape') {
+      if (req.action === 'listRecords') return Promise.resolve({records:[]});
+      return Promise.reject(error('ปิดแบบฟอร์มบันทึกรายงานบริษัทแล้ว','FORM_RETIRED'));
+    }
     // Embedded form modules share the trusted parent transport, not a separate backend.
     if (root.parent !== root) {
       try { if (root.parent.location.origin === location.origin && root.parent.UnifiedApi) return root.parent.UnifiedApi.request(req,expectedEndpoint,waitMs); } catch (_) {}
