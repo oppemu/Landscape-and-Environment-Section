@@ -30,36 +30,34 @@ function beginProfile(endpoint,key,h=window){
   const nonce=Array.from(h.crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
   h.sessionStorage.setItem(SLOT,JSON.stringify({nonce,started:Date.now(),route:route(h.location.hash)}));
   u.searchParams.set('state',nonce);
-  const popupURL=new URL(u.href);
-  popupURL.searchParams.set('mode','popup');
-  let popup;
-  try { popup=h.open(popupURL.href,'_blank','popup,width=520,height=680'); } catch (_) {}
-  if (!popup) {
-    try { h.location.assign(u.href); return Promise.resolve(null); }
-    catch (e) { h.sessionStorage.removeItem(SLOT); return Promise.reject(e); }
-  }
+  const iframe=h.document.createElement('iframe');
+  iframe.hidden=true; iframe.setAttribute('aria-hidden','true'); iframe.tabIndex=-1;
+  iframe.referrerPolicy='no-referrer'; iframe.title='ตรวจสอบบัญชีมหิดล';
+  const inlineURL=new URL(u.href); inlineURL.searchParams.set('mode','inline');
+  iframe.src=inlineURL.href;
   return new Promise((resolve,reject) => {
-    let closedTimer, expiryTimer, verifying=false, done=false;
-    function finish(error,name){
-      if(done)return; done=true;
-      h.removeEventListener('message',receive);
-      h.clearInterval(closedTimer); h.clearTimeout(expiryTimer);
-      try {h.sessionStorage.removeItem(SLOT);} catch (_) {}
-      if(error){reject(error);return;}
-      try {popup.close();} catch (_) {}
-      resolve(name);
+    let timeout, verifying=false, done=false;
+    function cleanup(){
+      h.removeEventListener('message',receive); h.clearTimeout(timeout); iframe.remove();
+    }
+    function sameTab(){
+      if(done)return; done=true; cleanup();
+      try { h.location.assign(u.href); resolve(null); }
+      catch (e) {h.sessionStorage.removeItem(SLOT); reject(e);}
     }
     async function receive(event){
       if(done||verifying||!/^https:\/\/(?:script\.google\.com|(?:[a-z0-9-]+-)?script\.googleusercontent\.com)$/.test(event.origin))return;
-      try {if(event.source!==popup&&event.source?.top!==popup)return;} catch (_) {return;}
+      try {if(!iframe.contentWindow||(event.source!==iframe.contentWindow&&!event.source))return;} catch (_) {return;}
       if(event.data?.type!=='oppe-mahidol-profile-v1'||typeof event.data.proof!=='string')return;
       verifying=true;
-      try {const selected=await readName(event.data.proof,nonce,key);finish(null,selected);}
-      catch (_) {verifying=false;}
+      try {
+        const selected=await readName(event.data.proof,nonce,key);
+        if(!done) {done=true; cleanup(); h.sessionStorage.removeItem(SLOT); resolve(selected);}
+      } catch (_) {verifying=false;}
     }
     h.addEventListener('message',receive);
-    expiryTimer=h.setTimeout(()=>finish(Error('login-expired')),LIMIT);
-    closedTimer=h.setInterval(()=>{try{if(popup.closed&&!verifying)finish(Error('login-closed'));}catch(_){}},1000);
+    timeout=h.setTimeout(sameTab,4500);
+    try {h.document.body.append(iframe);} catch (_) {sameTab();}
   });
 }
 async function finishProfile(jwk,h=window){
