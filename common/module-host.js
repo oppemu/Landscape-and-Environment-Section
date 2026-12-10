@@ -79,7 +79,7 @@
       if (settingsNav) { if (id === 'settings') settingsNav.setAttribute('aria-current', 'page'); else settingsNav.removeAttribute('aria-current'); }
       $('report-view').hidden = id !== 'report';
       if($('landscape-report-view')) $('landscape-report-view').hidden = id !== 'report-landscape';
-      if ($('bank-import-view')) $('bank-import-view').hidden = !bankRoute || id !== bankRoute;
+      if ($('bank-import-view')) { const open=!!bankRoute&&id===bankRoute; $('bank-import-view').hidden=!open; const bank=$('bank-import-frame');if(open&&bank&&!bank.hasAttribute('src'))bank.src=bank.dataset.src; }
       $('module-view').hidden = !selected;
       document.body.classList.toggle('module-active', !!selected);
       const isDashboard = !!selected && id === HubConfig.dashboardRoute;
@@ -120,7 +120,7 @@
               ? 'allow-scripts allow-same-origin allow-modals allow-popups allow-popups-to-escape-sandbox'
               : 'allow-scripts allow-same-origin allow-modals allow-forms',
           );
-          frame.src = 'modules/' + selected[2];
+          frame.src = selected[2].startsWith('https://oppemu.github.io/oppe-waste-'+id+'/modules/'+id+'/') ? selected[2] : 'modules/' + selected[2];
           frame.addEventListener('load', () => {
             postProfile(frame);
             activate(frame);

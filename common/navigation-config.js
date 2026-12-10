@@ -5,15 +5,15 @@
 (function (root) {
   'use strict';
   const modules = [
-    ['general', 'ขยะทั่วไป · เทศบาล', 'general/index.html', 'report'],
-    ['food', 'เก็บเศษอาหาร', 'food/index.html?v=20261130-food-coworkers', 'bowl'],
-    ['waste-point-cleaning', 'ตรวจสภาพและทำความสะอาดจุดพักขยะ', 'waste-point-cleaning/index.html?v=20261206-staff', 'check'],
-    ['fresh', 'รับพืชสด', 'fresh/index.html', 'leaf'],
-    ['humusquality', 'ผลิตฮิวมัส', 'humusquality/index.html', 'check'],
-    ['sale', 'จำหน่ายผลผลิต', 'sale/index.html', 'bag'],
-    ['inventory', 'คลังและยืมคืน', 'inventory/index.html', 'inventory'],
-    ['landscape-daily', 'รายงานประจำวันภูมิทัศน์', 'landscape-daily/index.html?v=20261206-pa-participants', 'report'],
-    ['incident', 'รายงานเหตุการณ์', 'incident/index.html', 'report'],
+    ['general', 'ขยะทั่วไป · เทศบาล', 'https://oppemu.github.io/oppe-waste-general/modules/general/index.html', 'report'],
+    ['food', 'เก็บเศษอาหาร', 'https://oppemu.github.io/oppe-waste-food/modules/food/index.html?v=20261130-food-coworkers', 'bowl'],
+    ['waste-point-cleaning', 'ตรวจสภาพและทำความสะอาดจุดพักขยะ', 'https://oppemu.github.io/oppe-waste-waste-point-cleaning/modules/waste-point-cleaning/index.html?v=20261206-staff', 'check'],
+    ['fresh', 'รับพืชสด', 'https://oppemu.github.io/oppe-waste-fresh/modules/fresh/index.html', 'leaf'],
+    ['humusquality', 'ผลิตฮิวมัส', 'https://oppemu.github.io/oppe-waste-humusquality/modules/humusquality/index.html', 'check'],
+    ['sale', 'จำหน่ายผลผลิต', 'https://oppemu.github.io/oppe-waste-sale/modules/sale/index.html', 'bag'],
+    ['inventory', 'คลังและยืมคืน', 'https://oppemu.github.io/oppe-waste-inventory/modules/inventory/index.html', 'inventory'],
+    ['landscape-daily', 'รายงานประจำวันภูมิทัศน์', 'https://oppemu.github.io/oppe-waste-landscape-daily/modules/landscape-daily/index.html?v=20261206-pa-participants', 'report'],
+    ['incident', 'รายงานเหตุการณ์', 'https://oppemu.github.io/oppe-waste-incident/modules/incident/index.html', 'report'],
     ['tree', 'แดชบอร์ด', 'tree/index.html', 'map'],
   ];
   root.HubConfig = Object.freeze({

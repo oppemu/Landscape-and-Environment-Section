@@ -145,15 +145,7 @@
           <div id="frames"></div>
         </section>
         <section id="landscape-report-view" hidden aria-label="รายงานพื้นที่สีเขียว"></section>
-        <section id="bank-import-view" hidden aria-labelledby="bank-import-title">
-          <a href="#forms" class="bank-home-link">← กลับหน้าแบบฟอร์ม</a>
-          <h2 id="bank-import-title">นำเข้า Excel ธนาคารขยะ</h2>
-          <p>เลือกไฟล์แล้วนำข้อมูลเข้า Google ชีต</p>
-          <button id="bank-direct-open" class="button" type="button">แนบไฟล์ Excel</button>
-          <input id="bank-excel-file" type="file" accept=".xls,application/vnd.ms-excel" hidden>
-          <p class="privacy-note">ไฟล์ .xls ที่ส่งออกจากธนาคารขยะ ขนาดไม่เกิน 1 MB เลือกแล้วระบบจะนำข้อมูลเข้าชีตทันที ไม่เก็บไฟล์ Excel</p>
-          <p id="bank-direct-status" role="status">ระบบจะใช้ชื่อที่เข้าสู่ระบบอยู่เป็นชื่อผู้นำเข้า</p>
-        </section>
+        <section id="bank-import-view" hidden aria-label="นำเข้า Excel ธนาคารขยะ"><a href="#forms" class="bank-home-link">← กลับหน้าแบบฟอร์ม</a><iframe id="bank-import-frame" class="pa-embed-frame" data-src="https://oppemu.github.io/oppe-waste-bank-import/" title="นำเข้า Excel ธนาคารขยะ" style="min-height:430px" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe></section>
 <section id="report-view" hidden>
           <!-- โครงสร้างหน้ารายงานผู้บริหาร -->
           <div class="report-controls">
@@ -369,7 +361,7 @@
     <script type="application/json" data-app-feature="data" data-app-src="report.js"></script>
     <script type="application/json" data-app-feature="data" data-app-src="common/dataset-adapter.js?v=20261202-waste-db"></script>
     <script src="config/app-config.js?v=pa-ready1"></script>
-    <script src="common/navigation-config.js?v=20261206-waste-point-staff"></script>
+    <script src="common/navigation-config.js?v=20261210-form-repos"></script>
     <script src="common/form-photo.js?v=20261203-photo-55kb"></script><script src="common/durable-outbox.js"></script><script src="common/unified-client.js?v=20261203-bank-confirm"></script>
     <script src="common/icons.js"></script>
     <script type="application/json" data-app-feature="data" data-app-src="config/report-mappings.js"></script> <!-- ตั้งแหล่งข้อมูลเพิ่มเติมที่ยืนยันแล้ว -->
@@ -386,8 +378,8 @@
 <script type="application/json" data-app-feature="report" data-app-src="common/report-controller.js?v=20261206-report-json1"></script>
 <script type="application/json" data-app-feature="report" data-app-src="common/report-preview.js"></script>
     <script src="common/bank-import-parser.js"></script>
-    <script src="common/bank-direct-open.js?v=20261203-bank-confirm"></script>
-    <script src="common/module-host.js?v=paint-first-20261205"></script>
+
+    <script src="common/module-host.js?v=20261210-form-repos"></script>
     <script src="common/profile-controller.js?v=staff-instant-20261122"></script>
 
     <script type="application/json" data-app-feature="landscape" data-app-src="modules/contractor-landscape/work-options.js"></script>
