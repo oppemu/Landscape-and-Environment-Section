@@ -144,6 +144,7 @@
           </section>
           <div id="frames"></div>
         </section>
+        <section id="separate-report-view" hidden aria-label="รายงาน"></section>
         <section id="landscape-report-view" hidden aria-label="รายงานพื้นที่สีเขียว"></section>
         <section id="bank-import-view" hidden aria-label="นำเข้า Excel ธนาคารขยะ"><a href="#forms" class="bank-home-link">← กลับหน้าแบบฟอร์ม</a><iframe id="bank-import-frame" class="pa-embed-frame" data-src="https://oppemu.github.io/oppe-waste-bank-import/" title="นำเข้า Excel ธนาคารขยะ" style="min-height:430px" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe></section>
 <section id="report-view" hidden>
@@ -379,12 +380,12 @@
 <script type="application/json" data-app-feature="report" data-app-src="common/report-preview.js"></script>
     <script src="common/bank-import-parser.js"></script>
 
-    <script src="common/module-host.js?v=20261210-form-repos"></script>
+    <script src="common/separate-report-host.js?v=20261210-report-repos"></script><script src="common/module-host.js?v=20261210-report-repos"></script>
     <script src="common/profile-controller.js?v=staff-instant-20261122"></script>
 
     <script type="application/json" data-app-feature="landscape" data-app-src="modules/contractor-landscape/work-options.js"></script>
     <script type="application/json" data-app-feature="landscape" data-app-src="common/landscape-report.js"></script>
-    <script src="app.js?v=pa-split-20261209"></script><script src="landscape-guest-gallery.js?v=pa-gallery-20261130" defer></script><script src="landscape-home.js?v=pa-gallery-20261130" defer></script><script src="common/cinematic-home.js?v=20261130" defer></script>
+    <script src="app.js?v=20261210-report-repos"></script><script src="landscape-guest-gallery.js?v=pa-gallery-20261130" defer></script><script src="landscape-home.js?v=pa-gallery-20261130" defer></script><script src="common/cinematic-home.js?v=20261130" defer></script>
     <script src="common/sidebar.js"></script>
     <script src="common/pwa.js"></script>
   <script src="pa-entry.js?v=pa-split-20261209" defer></script></body>

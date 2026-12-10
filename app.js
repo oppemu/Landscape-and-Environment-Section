@@ -52,10 +52,20 @@
     '#report-landscape': ['landscape', 'landscape-report-view', null],
     '#pa-online': ['pa', 'pa-online-view', 'pa-template-status'],
   };
+  const separated = window.HubReportHost?.create({
+    signatory:'นายมนัสชาย ประเดิมชัย',
+    loadAreas: async () => {
+      await loadScript('modules/contractor-landscape/work-options.js');
+      return (window.LandscapeWorkOptions?.areas || []).map(([code,label])=>[String(code),String(label)]);
+    }
+  }) || {enabled:false,hasData:()=>false,reset(){},profileChanged(){},dataChanged(){}};
+  window.addEventListener('mu:data-changed', separated.dataChanged);
+  window.addEventListener('mu:profile-changed', separated.profileChanged);
   function area() {
     if ($('dashboard-overview') && !$('dashboard-overview').hidden) {
       return ['dashboard','dashboard-overview','dashboard-status'];
     }
+    if (separated.enabled && ['#report','#report-landscape'].includes(location.hash)) return null;
     const result = specs[location.hash];
     return result && !$(result[1])?.hidden ? result : null;
   }
@@ -111,7 +121,7 @@
     });
     preparing.set(key, task);
   }
-  const reportBridge = {enter: () => report?.enter(), hasData: () => Boolean(report?.hasData())};
+  const reportBridge = {enter: () => report?.enter(), hasData: () => Boolean(report?.hasData()) || separated.hasData()};
   const profile = HubProfileController.create({
     hasWork: () => host.hasDrafts() || reportBridge.hasData() || window.HubPaEntry?.hasDraft(),
     resetWork: () => {
@@ -120,6 +130,7 @@
       report?.reset();
       window.HubLandscapeReport?.reset();
       window.HubDashboard?.reset?.();
+      separated.reset();
     },
     onChange: (reset) => {
       if (reset) location.hash = 'overview';
@@ -131,6 +142,7 @@
   });
   host = HubModuleHost.create({
     report: reportBridge,
+    separated,
     getName: profile.getName,
     openProfile: profile.open,
     afterPaint,

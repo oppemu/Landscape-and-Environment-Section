@@ -12,7 +12,7 @@
       )
     );
   }
-  function create({ report, getName, openProfile, afterPaint = run => run() }) {
+  function create({ report, separated, getName, openProfile, afterPaint = run => run() }) {
     const $ = (id) => document.getElementById(id);
     const modules = HubConfig.modules;
     const desktop = root.matchMedia?.('(min-width: 900px)');
@@ -77,8 +77,8 @@
       }
       const settingsNav = $('nav-settings');
       if (settingsNav) { if (id === 'settings') settingsNav.setAttribute('aria-current', 'page'); else settingsNav.removeAttribute('aria-current'); }
-      $('report-view').hidden = id !== 'report';
-      if($('landscape-report-view')) $('landscape-report-view').hidden = id !== 'report-landscape';
+      $('report-view').hidden = separated?.enabled || id !== 'report';
+      if($('landscape-report-view')) $('landscape-report-view').hidden = separated?.enabled || id !== 'report-landscape';
       if ($('bank-import-view')) { const open=!!bankRoute&&id===bankRoute; $('bank-import-view').hidden=!open; const bank=$('bank-import-frame');if(open&&bank&&!bank.hasAttribute('src'))bank.src=bank.dataset.src; }
       $('module-view').hidden = !selected;
       document.body.classList.toggle('module-active', !!selected);
@@ -130,7 +130,8 @@
         frame.hidden = false;
         activate(frame);
       }
-      if (isDashboard || id === 'report' || id === 'report-landscape') afterPaint(() => {
+      separated?.route(id);
+      if (isDashboard || (!separated?.enabled && ['report','report-landscape'].includes(id))) afterPaint(() => {
         if (generation !== routeGeneration) return;
         if (isDashboard) root.HubDashboard?.activate?.();
         else if (id === 'report-landscape') root.HubLandscapeReport?.enter();
