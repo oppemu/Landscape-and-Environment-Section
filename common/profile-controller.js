@@ -151,6 +151,32 @@
         ? ''
         : 'ล้างชื่อครั้งนี้แล้ว แต่ลบชื่อที่จำไว้ไม่ได้ กรุณาตรวจการตั้งค่าเบราว์เซอร์';
     });
+    const muButton = $('profile-mahidol');
+    const muStatus = $('profile-mahidol-status');
+    const mu = root.OppeMahidolName;
+    if (muButton && muStatus && mu?.enabled) {
+      muButton.hidden = false;
+      muButton.addEventListener('click', () => {
+        if (hasWork()) {
+          muStatus.textContent = 'บันทึกงานที่ค้างอยู่ก่อน แล้วค่อยเปลี่ยนบัญชีครับ';
+          return;
+        }
+        muButton.disabled = true;
+        try { mu.begin(); } catch (_) {
+          muButton.disabled = false;
+          muStatus.textContent = 'เปิดบัญชีมหิดลไม่ได้ ยังพิมพ์ชื่อได้ตามเดิม';
+        }
+      });
+      mu.result.then(result => {
+        if (!result) return;
+        if (result.name && !hasWork()) {
+          try { apply(result.name); return; } catch (_) {}
+        }
+        open();
+        muStatus.textContent = 'ยังไม่ได้ใช้ชื่อจากบัญชีมหิดล ลองใหม่หรือพิมพ์ชื่อได้ตามเดิม';
+      });
+    }
+
     const remembered = HubProfile.load(storage);
     name = remembered.name;
     storageWarning(!remembered.persistent);
