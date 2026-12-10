@@ -55,6 +55,7 @@
     outline: 2px solid var(--form-theme-green) !important;
     outline-offset: 2px !important;
   }
+  #profile-dialog #profile-mahidol,
   #profile-dialog #profile-start,
   #bank-import-view #bank-direct-open,
   #report-view #print,
@@ -66,6 +67,7 @@
     border-color: var(--form-theme-green) !important;
     border-radius: var(--form-theme-radius);
   }
+  #profile-dialog #profile-mahidol:not(:disabled):hover,
   #profile-dialog #profile-start:not(:disabled):hover,
   #bank-import-view #bank-direct-open:not(:disabled):hover,
   #report-view #print:not(:disabled):hover,

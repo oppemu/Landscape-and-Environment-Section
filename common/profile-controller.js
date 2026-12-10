@@ -3,6 +3,8 @@
   /** Owns name selection and device storage. A remembered name never authenticates a user. */
   function create({ hasWork, resetWork, onChange }) {
     const $ = (id) => document.getElementById(id);
+    const manualInput = $('profile-name');
+    const manualStart = $('profile-start');
     let name = '';
     let pendingName = '';
     let storage;
@@ -74,16 +76,14 @@
     // เปิดกล่องเลือกชื่อและเติมค่าเดิมเพื่อแก้ไขได้
     function open() {
       
-      $('profile-name').value = name;
+      if (manualInput) { manualInput.value = name; manualInput.readOnly = !!name; }
       $('profile-title').textContent = 'งานภูมิทัศน์และสิ่งแวดล้อม';
-      $('profile-start').textContent = 'เข้าสู่ระบบ';
-      $('profile-start').hidden = !!name;
-      $('profile-name').readOnly = !!name;
+      if (manualStart) { manualStart.textContent = 'เข้าสู่ระบบ'; manualStart.hidden = !!name; }
       $('forget-profile').hidden = !name;
       $('profile-error').textContent = '';
-      hideSuggestions();
+      if (manualInput) hideSuggestions();
       if (!$('profile-dialog').open) $('profile-dialog').showModal();
-      if (!name) readRoster();
+      if (!name && manualInput) readRoster();
     }
     // ตรวจชื่อในรายชื่อ ขอคำยืนยันเมื่อมีแบบร่างแล้วจึงล้างงานหน้าจอของคนเดิม
     function apply(value, confirmed = false) {
@@ -110,9 +110,9 @@
       )
         location.hash = 'overview';
     }
-    $('profile-name').addEventListener('focus', readRoster);
-    $('profile-name').addEventListener('input', ()=>{filterRoster();});
-    $('profile-name').addEventListener('keydown',event=>{if(event.key==='ArrowDown'){const first=$('roster-options').querySelector('button');if(first){event.preventDefault();first.focus();}}else if(event.key==='Escape'){event.preventDefault();hideSuggestions();}});
+    manualInput?.addEventListener('focus', readRoster);
+    manualInput?.addEventListener('input', ()=>{filterRoster();});
+    manualInput?.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){const first=$('roster-options').querySelector('button');if(first){event.preventDefault();first.focus();}}else if(event.key==='Escape'){event.preventDefault();hideSuggestions();}});
     for (const id of ['profile-chip', 'module-profile', 'nav-profile'])
       $(id).addEventListener('click', open);
     // Clicking the backdrop or empty dialog space dismisses only an existing profile, never the first-login gate.
@@ -120,9 +120,9 @@
     $('profile-dialog').addEventListener('cancel', event => {if(!name)event.preventDefault();else cancelUnnamedRoute();});
     $('profile-form').addEventListener('submit', (event) => {
       event.preventDefault();
-      if(name)return;
+      if (name || !manualInput) return;
       try {
-        apply($('profile-name').value);
+        apply(manualInput.value);
       } catch (error) {
         $('profile-error').textContent = error.message;
       }
@@ -142,11 +142,12 @@
       resetWork();
       
       name = '';
-      $('forget-profile').hidden=true;$('profile-start').hidden=false;$('profile-start').textContent='เข้าสู่ระบบ';$('profile-name').readOnly=false;
+      $('forget-profile').hidden = true;
+      if (manualStart) { manualStart.hidden = false; manualStart.textContent = 'เข้าสู่ระบบ'; }
+      if (manualInput) manualInput.readOnly = false;
       updateLabels();
       onChange(true);
-      $('profile-name').value = '';
-      filterRoster();
+      if (manualInput) { manualInput.value = ''; filterRoster(); }
       $('profile-error').textContent = removed
         ? ''
         : 'ล้างชื่อครั้งนี้แล้ว แต่ลบชื่อที่จำไว้ไม่ได้ กรุณาตรวจการตั้งค่าเบราว์เซอร์';
@@ -154,8 +155,12 @@
     const muButton = $('profile-mahidol');
     const muStatus = $('profile-mahidol-status');
     const mu = root.OppeMahidolName;
+    if (muButton && muStatus && !mu?.enabled) {
+      muStatus.textContent = 'เปิดลิงก์แอปขยะด้วย Chrome หรือ Safari แล้วลองใหม่';
+    }
     if (muButton && muStatus && mu?.enabled) {
       muButton.hidden = false;
+      muButton.disabled = false;
       muButton.addEventListener('click', () => {
         if (hasWork()) {
           muStatus.textContent = 'บันทึกงานที่ค้างอยู่ก่อน แล้วค่อยเปลี่ยนบัญชีครับ';
@@ -164,7 +169,7 @@
         muButton.disabled = true;
         try { mu.begin(); } catch (_) {
           muButton.disabled = false;
-          muStatus.textContent = 'เปิดบัญชีมหิดลไม่ได้ ยังพิมพ์ชื่อได้ตามเดิม';
+          muStatus.textContent = 'เปิดบัญชีมหิดลไม่ได้ กรุณาลองใหม่';
         }
       });
       mu.result.then(result => {
@@ -173,7 +178,7 @@
           try { apply(result.name); return; } catch (_) {}
         }
         open();
-        muStatus.textContent = 'ยังไม่ได้ใช้ชื่อจากบัญชีมหิดล ลองใหม่หรือพิมพ์ชื่อได้ตามเดิม';
+        muStatus.textContent = 'ยืนยันบัญชีมหิดลไม่สำเร็จ กรุณากดเข้าสู่ระบบอีกครั้ง';
       });
     }
 
