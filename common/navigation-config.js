@@ -13,7 +13,6 @@
     ['sale', 'จำหน่ายผลผลิต', 'https://oppemu.github.io/oppe-waste-sale/modules/sale/index.html', 'bag'],
     ['inventory', 'คลังและยืมคืน', 'https://oppemu.github.io/oppe-waste-inventory/modules/inventory/index.html?v=cc87fe9', 'inventory'],
     ['landscape-daily', 'รายงานประจำวันภูมิทัศน์', 'https://oppemu.github.io/oppe-waste-landscape-daily/modules/landscape-daily/index.html?v=20261206-pa-participants', 'report'],
-    ['incident', 'รายงานเหตุการณ์', 'https://oppemu.github.io/oppe-waste-incident/modules/incident/index.html', 'report'],
     ['tree', 'แดชบอร์ด', 'tree/index.html', 'map'],
   ];
   root.HubConfig = Object.freeze({
