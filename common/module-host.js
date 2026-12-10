@@ -122,6 +122,7 @@
           );
           frame.src = selected[2].startsWith('https://oppemu.github.io/oppe-waste-'+id+'/modules/'+id+'/') ? selected[2] : 'modules/' + selected[2];
           frame.addEventListener('load', () => {
+            root.HubPhotoWarmup?.attach(frame,id);
             postProfile(frame);
             activate(frame);
           });

@@ -33,6 +33,7 @@
     for (const [hash, frame] of paFrames) {
       let shellObserver, resizeFrame = () => {};
       frame.addEventListener("load", () => {
+        if (frame === workFrame) window.HubPhotoWarmup?.attach(frame,"pa-work-report");
         shellObserver?.disconnect();
         resizeFrame = () => {};
         const shell = frame.contentDocument?.querySelector("body.pa-embedded .pa-report-shell");
