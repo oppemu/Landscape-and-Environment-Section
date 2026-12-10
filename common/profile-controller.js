@@ -161,16 +161,19 @@
     if (muButton && muStatus && mu?.enabled) {
       muButton.hidden = false;
       muButton.disabled = false;
-      muButton.addEventListener('click', () => {
+      muButton.addEventListener('click', async () => {
         if (hasWork()) {
           muStatus.textContent = 'บันทึกงานที่ค้างอยู่ก่อน แล้วค่อยเปลี่ยนบัญชีครับ';
           return;
         }
         muButton.disabled = true;
-        try { mu.begin(); } catch (_) {
-          muButton.disabled = false;
-          muStatus.textContent = 'เปิดบัญชีมหิดลไม่ได้ กรุณาลองใหม่';
-        }
+        muStatus.textContent = 'กำลังตรวจสอบบัญชีมหิดล…';
+        try {
+          const selected = await mu.begin();
+          if (selected && !hasWork()) { apply(selected); muStatus.textContent = ''; }
+        } catch (_) {
+          muStatus.textContent = 'ยังไม่ได้เข้าสู่ระบบ กรุณาลองใหม่';
+        } finally { muButton.disabled = false; }
       });
       mu.result.then(result => {
         if (!result) return;

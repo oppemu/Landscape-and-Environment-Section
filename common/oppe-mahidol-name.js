@@ -23,14 +23,44 @@ const route = s => typeof s==='string' && /^#[a-z][a-z0-9-]{0,63}$/.test(s) && !
 const urlAllowed = u => u.origin==='https://script.google.com' &&
   /^\/a\/macros\/mahidol\.ac\.th\/s\/[\w-]+\/exec$/.test(u.pathname) &&
   !u.search && !u.hash && !u.username && !u.password;
-function beginProfile(endpoint,h=window){
+function beginProfile(endpoint,key,h=window){
   if(!onHub(h)||h.location.hash.startsWith(PREFIX)) throw Error('bad-context');
   const u=new URL(endpoint);
   if(!urlAllowed(u)) throw Error('bad-endpoint');
   const nonce=Array.from(h.crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
   h.sessionStorage.setItem(SLOT,JSON.stringify({nonce,started:Date.now(),route:route(h.location.hash)}));
   u.searchParams.set('state',nonce);
-  try { h.location.assign(u.href); } catch(e) {h.sessionStorage.removeItem(SLOT);throw e;}
+  const popupURL=new URL(u.href);
+  popupURL.searchParams.set('mode','popup');
+  let popup;
+  try { popup=h.open(popupURL.href,'_blank','popup,width=520,height=680'); } catch (_) {}
+  if (!popup) {
+    try { h.location.assign(u.href); return Promise.resolve(null); }
+    catch (e) { h.sessionStorage.removeItem(SLOT); return Promise.reject(e); }
+  }
+  return new Promise((resolve,reject) => {
+    let closedTimer, expiryTimer, verifying=false, done=false;
+    function finish(error,name){
+      if(done)return; done=true;
+      h.removeEventListener('message',receive);
+      h.clearInterval(closedTimer); h.clearTimeout(expiryTimer);
+      try {h.sessionStorage.removeItem(SLOT);} catch (_) {}
+      if(error){reject(error);return;}
+      try {popup.close();} catch (_) {}
+      resolve(name);
+    }
+    async function receive(event){
+      if(done||verifying||!/^https:\/\/(?:script\.google\.com|(?:[a-z0-9-]+-)?script\.googleusercontent\.com)$/.test(event.origin))return;
+      try {if(event.source!==popup&&event.source?.top!==popup)return;} catch (_) {return;}
+      if(event.data?.type!=='oppe-mahidol-profile-v1'||typeof event.data.proof!=='string')return;
+      verifying=true;
+      try {const selected=await readName(event.data.proof,nonce,key);finish(null,selected);}
+      catch (_) {verifying=false;}
+    }
+    h.addEventListener('message',receive);
+    expiryTimer=h.setTimeout(()=>finish(Error('login-expired')),LIMIT);
+    closedTimer=h.setInterval(()=>{try{if(popup.closed&&!verifying)finish(Error('login-closed'));}catch(_){}},1000);
+  });
 }
 async function finishProfile(jwk,h=window){
   const hash=h.location.hash;
@@ -53,5 +83,5 @@ async function finishProfile(jwk,h=window){
   const key=Object.freeze({"kty":"RSA","n":"qiJ9_ifOyv2dr3GpZUy9gBT2LA7q-ZP2PXOPQHqwo-Im56tlpyUD4NnuBspWYXEGJhakUSE8z98lJnfAUQV71BPw_h1QZE0nlKJiOi8uWhuii0YwWQx495AbpVt8W3HMblLZ0g91Ibd9hGCE3yGHXIwhKeSE8PG24yte0rTPcqM6JOlNkJU_-8ShhdVV_w19wEKnFW1ymdByB4tD2PdjMCqtuzsYfO_4nFsMo5HieeXaPSHEto6DaVlL9B9peqalvFu66gaqQEg16r7UHGS8jnACTFxQHoyag5eALo2px4fed6f1vwj2rZLzVUb7cxhK9khY4YrnTlpjqfKm7PgjlQ","e":"AQAB"});
   const enabled = !!window.crypto?.subtle && onHub(window);
   const result=enabled?finishProfile(key).then(name=>name?{name}:null,()=>({name:null})):Promise.resolve(null);
-  window.OppeMahidolName=Object.freeze({enabled,begin:()=>beginProfile(endpoint),result});
+  window.OppeMahidolName=Object.freeze({enabled,begin:()=>beginProfile(endpoint,key),result});
 })();
