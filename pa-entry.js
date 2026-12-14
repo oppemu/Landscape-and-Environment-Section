@@ -10,8 +10,15 @@
   }
   if (!route) {
     const workFrame = $("pa-work-frame");
-    const paFrames = [["#pa-online", $("pa-online-frame")], ["#pa-work-report", workFrame]]
-      .filter(([, frame]) => frame);
+    const downloadLink = $("pa-online-direct");
+    const openLegacyDownload = () => {
+      if (location.hash !== "#pa-online" || !downloadLink) return false;
+      location.replace(downloadLink.href);
+      return true;
+    };
+    if (openLegacyDownload()) return;
+    window.addEventListener("hashchange", openLegacyDownload);
+    const paFrames = [["#pa-work-report", workFrame]].filter(([, frame]) => frame);
     const readWork = () => {
       try {
         const doc = workFrame?.hasAttribute("src") ? workFrame.contentDocument : null;
