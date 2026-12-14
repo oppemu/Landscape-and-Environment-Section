@@ -6,7 +6,7 @@
     <!-- จำกัดแหล่งสคริปต์/iframe/รูป ป้องกันการโหลดโค้ดจากโดเมนที่ไม่กำหนด; ไม่ควรปิดข้อจำกัดเพื่อแก้ปัญหา Deploy -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self' data: blob:; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com/thumbnail https://lh3.googleusercontent.com https://science.mahidol.ac.th/news/wp-content/uploads/2021/05/May64-19-09-768x576.jpg https://inmu.mahidol.ac.th/th/wp-content/uploads/2024/06/050667_2-1024x683.jpg; connect-src 'self' http://127.0.0.1:17843 https://script.googleapis.com https://accounts.google.com/gsi/ https://script.google.com/macros/s/AKfycbz888TlLaIEN3fcj0lGf7vHKUgWibMZapSkmtyxErdfWub5oXx9aA-m78ZLGW-yYoNPRQ/exec https://script.googleusercontent.com/macros/echo; frame-src 'self' blob: https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'"
+      content="default-src 'self' data: blob:; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com/thumbnail https://lh3.googleusercontent.com https://science.mahidol.ac.th/news/wp-content/uploads/2021/05/May64-19-09-768x576.jpg https://inmu.mahidol.ac.th/th/wp-content/uploads/2024/06/050667_2-1024x683.jpg; connect-src 'self' http://127.0.0.1:17843 https://script.googleapis.com https://accounts.google.com/gsi/ https://script.google.com/macros/s/AKfycbz888TlLaIEN3fcj0lGf7vHKUgWibMZapSkmtyxErdfWub5oXx9aA-m78ZLGW-yYoNPRQ/exec https://script.googleusercontent.com/macros/echo https://docs.google.com/spreadsheets/d/1uLeX1WF84RRZgBgpOAcYNFzBtvp2xMnLQnld879hrrc/; frame-src 'self' blob: https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'"
     />
     <link rel="manifest" href="manifest.webmanifest" />
     <!-- Enable only when the live Apps Script supports dashboardMonthSummary -->
@@ -26,6 +26,16 @@
   <script src="common/thai-date.js" defer></script><link rel="stylesheet" href="common/theme-unified.css"><link rel="stylesheet" href="common/popup-select.css">
 <script src="common/popup-select.js" defer></script>
 <link rel="stylesheet" href="common/popup-theme.css"><script src="common/popup-theme.js" defer></script><link rel="stylesheet" href="common/file-picker.css"><link rel="stylesheet" href="common/pe-visual-theme.css?v=2"><link rel="stylesheet" href="common/settings.css"><link rel="stylesheet" href="common/dashboard.css?v=2.4.103" /><link rel="stylesheet" href="common/desktop-layout.css?v=5"><link rel="stylesheet" href="common/knowledge-home.css?v=landscape-news-20261126"><style>@media(max-width:899.98px){#overview .lh-quick .lh-desktop{display:none!important}}</style><link rel="stylesheet" href="common/eco-navigation.css?v=9"><link rel="stylesheet" href="common/forms-theme.css?v=20261210-one-login"><link rel="stylesheet" href="common/dashboard-forest.css?v=20261203-dashboard"><link rel="stylesheet" href="common/dashboard-executive.css?v=20261206-equal-frames"><link rel="stylesheet" href="common/pa-online.css?v=pa-bulk-20261206"><style>.lh-news .lh-hero{height:clamp(360px,37vw,430px);min-height:0;grid-template-rows:minmax(0,1fr)}.lh-news .lh-media{height:100%;min-height:0}.lh-news .lh-copy{min-height:0;padding:clamp(16px,3vw,36px);gap:9px}.lh-news .lh-copy h2,.lh-news .lh-copy p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.lh-news .lh-copy h2{font-size:clamp(23px,3vw,37px)}@media(max-width:760px){.lh-news .lh-hero{height:auto;grid-template-rows:auto 218px}.lh-news .lh-media{height:auto;aspect-ratio:16/9}.lh-news .lh-copy{box-sizing:border-box;height:218px;padding:14px}}</style><link rel="stylesheet" href="common/cinematic-home.css?v=20261130"><link rel="stylesheet" href="pa-standalone.css?v=pa-split-20261209">
+  <style>
+    #pa-online-view.pa-download-native {width:100%;max-width:none;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:none}
+    #pa-download-mount {min-width:0;width:100%}
+    @page pa-download-paper {size:A4 landscape;margin:8mm 10mm}
+    @media print {
+      body.pa-download-active,body.pa-download-active .app-shell,body.pa-download-active #main {margin:0!important;padding:0!important;width:100%!important;max-width:none!important;height:auto!important;overflow:visible!important}
+      body.pa-download-active .app-shell > :not(main),body.pa-download-active #main > :not(#pa-online-view),body.pa-download-active > .skip {display:none!important}
+      body.pa-download-active #pa-online-view {margin:0!important;padding:0!important;overflow:visible!important;page:pa-download-paper}
+    }
+  </style>
 </head>
   <body class="profile-required">
     <a class="skip" href="#main">ข้ามไปเนื้อหา</a>
@@ -73,7 +83,7 @@
       <h1 id="op-home-title">งานภูมิทัศน์<span>และสิ่งแวดล้อม</span></h1>
       <p class="op-hero-lead">บันทึกงาน ดูรายงาน และจัดการทรัพยากรของทีมได้ในที่เดียว</p>
       <div class="op-quick" aria-label="เครื่องมือที่ใช้บ่อย">
-        <a href="#food"><span>01</span>เศษอาหาร</a><a href="#landscape-daily"><span>02</span>งานประจำวัน</a><a href="#inventory"><span>03</span>คลังอุปกรณ์</a><a href="https://oppemu.github.io/oppe-pa-download/pa-report.html?embed=1&amp;v=9c3537d#pa-online"><span>04</span>ดาวน์โหลด PA</a>
+        <a href="#food"><span>01</span>เศษอาหาร</a><a href="#landscape-daily"><span>02</span>งานประจำวัน</a><a href="#inventory"><span>03</span>คลังอุปกรณ์</a><a href="#pa-online"><span>04</span>ดาวน์โหลด PA</a>
       </div>
       <div class="op-action"><a class="op-pill" href="#forms">เริ่มบันทึกงาน <span aria-hidden="true">↗</span></a><button type="button" class="op-pill op-secondary" data-op-jump="op-stories">ดูข่าวและกิจกรรม <span aria-hidden="true">↓</span></button></div>
     </div>
@@ -89,7 +99,7 @@
     <div class="op-tiles">
       <a href="#forms" data-op-reveal><i aria-hidden="true">✎</i><small>01 / LOG</small><h3>แบบฟอร์ม</h3><p>บันทึกงานจัดการขยะ งานภูมิทัศน์ และงานประจำวัน</p><span>เปิดแบบฟอร์ม ↗</span></a>
       <a href="#inventory" data-op-reveal><i aria-hidden="true">▦</i><small>02 / STOCK</small><h3>คลังอุปกรณ์</h3><p>ดูรายการอุปกรณ์และงานยืมคืน</p><span>เปิดคลัง ↗</span></a>
-      <a href="https://oppemu.github.io/oppe-pa-download/pa-report.html?embed=1&amp;v=9c3537d#pa-online" data-op-reveal><i aria-hidden="true">⌁</i><small>03 / REPORT</small><h3>ดาวน์โหลด PA</h3><p>เปิดรายงาน เลือกเดือน และดาวน์โหลด PDF</p><span>เปิดรายงาน ↗</span></a>
+      <a href="#pa-online" data-op-reveal><i aria-hidden="true">⌁</i><small>03 / REPORT</small><h3>ดาวน์โหลด PA</h3><p>เปิดรายงาน เลือกเดือน และดาวน์โหลด PDF</p><span>เปิดรายงาน ↗</span></a>
     </div>
   </section>
   <section class="op-section op-stories" id="op-stories" aria-labelledby="op-stories-title">
@@ -106,8 +116,8 @@
         <section id="pa-work-view" class="pa-embed-shell" aria-label="รายงานการปฏิบัติงาน PA" hidden>
           <iframe id="pa-work-frame" class="pa-embed-frame" data-src="https://oppemu.github.io/oppe-pa-submit/?embed=1&amp;v=5635c26#pa-work-report" title="รายงานการปฏิบัติงาน PA" loading="lazy"></iframe>
         </section>
-        <section id="pa-online-view" class="pa-embed-shell" hidden aria-label="ดาวน์โหลด PA ออนไลน์">
-<a class="bank-home-link" id="pa-online-direct" href="https://oppemu.github.io/oppe-pa-download/pa-report.html?embed=1&amp;v=9c3537d#pa-online">เปิดหน้าดาวน์โหลด PA</a>
+        <section id="pa-online-view" class="pa-download-native" hidden aria-label="ดาวน์โหลด PA ออนไลน์">
+<div id="pa-download-mount"><p role="status">กำลังเปิดรายงาน PA…</p></div>
 </section>
         <section id="settings-view" aria-labelledby="settings-title" hidden>
           <h1 id="settings-title">ตั้งค่า</h1>
@@ -294,7 +304,7 @@
         ><a href="#forms" id="nav-forms"
           ><span class="nav-icon" aria-hidden="true"></span
           ><span>แบบฟอร์ม</span></a
-        ><a href="#tree" id="nav-dashboard"><span class="nav-icon" aria-hidden="true"></span><span>แดชบอร์ด</span></a><details class="report-nav"><summary id="nav-report"><span class="nav-icon" aria-hidden="true"></span><span>รายงาน</span></summary><div class="report-submenu"><a id="nav-report-waste" href="#report">การจัดการขยะ</a><a id="nav-report-landscape" href="#report-landscape" title="การจัดการภูมิทัศน์และพื้นที่สีเขียว" aria-label="การจัดการภูมิทัศน์และพื้นที่สีเขียว">การจัดการภูมิทัศน์ฯ</a></div></details><a href="https://oppemu.github.io/oppe-pa-download/pa-report.html?embed=1&amp;v=9c3537d#pa-online" id="nav-pa-online"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg></span><span>ดาวน์โหลด PA ออนไลน์</span></a><a id="nav-settings" href="#settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l.6 3 2.4 1.4 2.9-.9 3 5.2-2.3 2.1v2.8l2.3 2.1-3 5.2-2.9-.9L15.6 24h-6L9 21l-2.4-1.4-2.9.9-3-5.2L3 13.2v-2.8L.7 8.3l3-5.2 2.9.9L9 2.6" transform="translate(2 1) scale(.8)"/><circle cx="12" cy="12" r="3.2"/></svg></span><span>ตั้งค่า</span></a><button id="nav-profile">
+        ><a href="#tree" id="nav-dashboard"><span class="nav-icon" aria-hidden="true"></span><span>แดชบอร์ด</span></a><details class="report-nav"><summary id="nav-report"><span class="nav-icon" aria-hidden="true"></span><span>รายงาน</span></summary><div class="report-submenu"><a id="nav-report-waste" href="#report">การจัดการขยะ</a><a id="nav-report-landscape" href="#report-landscape" title="การจัดการภูมิทัศน์และพื้นที่สีเขียว" aria-label="การจัดการภูมิทัศน์และพื้นที่สีเขียว">การจัดการภูมิทัศน์ฯ</a></div></details><a href="#pa-online" id="nav-pa-online"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg></span><span>ดาวน์โหลด PA ออนไลน์</span></a><a id="nav-settings" href="#settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l.6 3 2.4 1.4 2.9-.9 3 5.2-2.3 2.1v2.8l2.3 2.1-3 5.2-2.9-.9L15.6 24h-6L9 21l-2.4-1.4-2.9.9-3-5.2L3 13.2v-2.8L.7 8.3l3-5.2 2.9.9L9 2.6" transform="translate(2 1) scale(.8)"/><circle cx="12" cy="12" r="3.2"/></svg></span><span>ตั้งค่า</span></a><button id="nav-profile">
           <span class="nav-icon" aria-hidden="true"></span
           ><span>ชื่อผู้กรอก</span>
         </button>
@@ -372,5 +382,5 @@
     <script src="app.js?v=20261210-report-repos"></script><script src="landscape-guest-gallery.js?v=pa-gallery-20261130" defer></script><script src="landscape-home.js?v=pa-gallery-20261130" defer></script><script src="common/cinematic-home.js?v=20261130" defer></script>
     <script src="common/sidebar.js"></script>
     <script src="common/pwa.js"></script>
-  <script src="pa-entry.js?v=pa-download-direct-20261214" defer></script></body>
+  <script src="pa-entry.js?v=pa-download-native-20261214" defer></script></body>
 </html>

@@ -10,14 +10,33 @@
   }
   if (!route) {
     const workFrame = $("pa-work-frame");
-    const downloadLink = $("pa-online-direct");
-    const openLegacyDownload = () => {
-      if (location.hash !== "#pa-online" || !downloadLink) return false;
-      location.replace(downloadLink.href);
-      return true;
+    const downloadMount = $("pa-download-mount");
+    let downloadScript;
+    const showDownload = () => {
+      const active = location.hash === "#pa-online" && Boolean(downloadMount);
+      document.body.classList.toggle("pa-download-active", active);
+      if (!active) return;
+      if (downloadScript) {
+        if (downloadMount.shadowRoot) window.dispatchEvent(new Event("resize"));
+        return;
+      }
+      const tag = document.createElement("script");
+      tag.src = "pa-download-native.js?v=6086b20-native2";
+      tag.onerror = () => {
+        tag.remove();
+        downloadScript = null;
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "button";
+        retry.textContent = "เปิดรายงานไม่สำเร็จ · ลองอีกครั้ง";
+        retry.addEventListener("click", showDownload, {once:true});
+        downloadMount.replaceChildren(retry);
+      };
+      downloadScript = tag;
+      document.head.append(tag);
     };
-    if (openLegacyDownload()) return;
-    window.addEventListener("hashchange", openLegacyDownload);
+    window.addEventListener("hashchange", showDownload);
+    showDownload();
     const paFrames = [["#pa-work-report", workFrame]].filter(([, frame]) => frame);
     const readWork = () => {
       try {
