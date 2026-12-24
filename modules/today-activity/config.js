@@ -1,0 +1,1 @@
+window.TODAY_CONFIG=Object.freeze({tz:'Asia/Bangkok'});
