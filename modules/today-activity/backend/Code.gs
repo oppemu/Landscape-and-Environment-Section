@@ -391,11 +391,53 @@ const SOURCES=[
    "10": "จำนวนอุปกรณ์",
    "11": "หมายเหตุ"
   }
+ },
+ {
+  "id": 2451012,
+  "label": "หลักฐานคำขอคลัง",
+  "at": 6,
+  "title": [
+   5
+  ],
+  "details": [
+   6
+  ],
+  "photos": [
+   7,
+   8,
+   9
+  ],
+  "headers": {
+   "5": "คำสั่ง",
+   "6": "วันที่รายการ",
+   "7": "รูปที่ 1",
+   "8": "รูปที่ 2",
+   "9": "รูปที่ 3"
+  }
+ },
+ {
+  "id": 385620093,
+  "label": "ภาพงาน PA",
+  "at": 1,
+  "title": [],
+  "details": [
+   2,
+   4
+  ],
+  "photos": [
+   5
+  ],
+  "headers": {
+   "1": "วันเวลาบันทึก",
+   "2": "วันที่ปฏิบัติงาน",
+   "4": "รายละเอียดงาน",
+   "5": "รหัสไฟล์ภาพหลักฐาน"
+  }
  }
 ];
 function doGet(){
   requireViewer_();
-  return HtmlService.createTemplateFromFile('Index').evaluate().setTitle('กิจกรรมวันนี้')
+  return HtmlService.createTemplateFromFile('Index').evaluate().setTitle('กิจกรรมรายเดือน')
     .addMetaTag('viewport','width=device-width, initial-scale=1');
 }
 function include_(name){return HtmlService.createHtmlOutputFromFile(name).getContent();}
@@ -406,7 +448,8 @@ function requireViewer_(){
 }
 function timestamp_(value){
   if(value instanceof Date)return Number.isFinite(value.getTime())?value:null;
-  const s=String(value).trim();
+  let s=String(value).trim();
+  if(/^(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{4}-\d\d-\d\d)$/.test(s))s+=' 00:00';
   if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d\d:?\d\d)$/.test(s)){
     const d=new Date(s);return Number.isFinite(d.getTime())?d:null;
   }
@@ -425,20 +468,21 @@ function timestamp_(value){
   return new Date(local.getTime()-7*3600000);
 }
 function drivePhoto_(raw,label){
+  if(/^[\w-]{15,}$/.test(String(raw).trim()))raw='https://drive.google.com/file/d/'+String(raw).trim()+'/view';
   const m=String(raw).trim().match(/^https:\/\/drive\.google\.com\/(?:file\/d\/([\w-]{15,})(?:\/[^?# ]*)?|(?:open|uc|thumbnail)\?(?:[^# ]*&)?id=([\w-]{15,}))(?:[?&#].*)?$/i);
   if(!m)return null;const id=m[1]||m[2];
   const rk=String(raw).match(/[?&]resourcekey=([\w-]+)/i)?.[1];
-  return {label,src:'https://drive.google.com/thumbnail?id='+id+'&sz=w480'+(rk?'&resourcekey='+rk:''),
+  return {label,previewKey:id,resourceKey:rk||'',src:'https://drive.google.com/thumbnail?id='+id+'&sz=w480'+(rk?'&resourcekey='+rk:''),
     href:'https://drive.google.com/file/d/'+id+'/view'+(rk?'?resourcekey='+rk:'')};
 }
-function readToday(){
+function readMonth(month){
+  if(!/^(?:20\d{2})-(?:0[1-9]|1[0-2])$/.test(String(month)))throw Error('เดือนที่เลือกไม่ถูกต้อง');
   requireViewer_();
   const sheetId=PropertiesService.getScriptProperties().getProperty('SOURCE_SPREADSHEET_ID');
   if(!sheetId)throw Error('ยังไม่ได้ตั้งค่าฐานข้อมูล');
   const book=SpreadsheetApp.openById(sheetId), sheetMap=new Map(book.getSheets().map(s=>[s.getSheetId(),s]));
-  const now=new Date(), date=Utilities.formatDate(now,TZ,'yyyy-MM-dd');
-  const [y,m,d]=date.split('-').map(Number), start=Date.UTC(y,m-1,d)-7*3600000,end=start+86400000;
-  const out=[],warnings=[];
+  const [y,m]=month.split('-').map(Number), start=Date.UTC(y,m-1,1)-7*3600000,end=Date.UTC(y,m,1)-7*3600000;
+  const out=[],warnings=[], allowedPhotos={};
   for(const src of SOURCES){
     try{
       const sheet=sheetMap.get(src.id);if(!sheet)throw Error('sheet');
@@ -454,12 +498,20 @@ function readToday(){
       }
       for(let from=0;from<n.length;){
         let next=from+1;while(next<n.length&&n[next].i===n[next-1].i+1&&next-from<150)next++;
-        const data=sheet.getRange(n[from].i,1,next-from,width).getDisplayValues();
+        const range=sheet.getRange(n[from].i,1,next-from,width),data=range.getDisplayValues();
+        const rich=src.photos.length?range.getRichTextValues():[], formulas=src.photos.length?range.getFormulas():[];
         data.forEach((row,i)=>{
           const cell=j=>String(row[j-1]??'').trim();
           if(row.some(value=>/^TEST(?:-|_|\b)/i.test(String(value).trim())))return;
           const details=src.details.filter(j=>cell(j)).map(j=>[src.headers[j]==='กลิ่นผิดปกติ'?'กลิ่นเหม็น':src.headers[j],cell(j).slice(0,600)]);
-          const photos=src.photos.flatMap(j=>cell(j).split(/\r?\n|\s*,\s*/).map(s=>drivePhoto_(s,src.headers[j])).filter(Boolean));
+          const photos=src.photos.flatMap(j=>{
+            const r=rich[i]?.[j-1], f=formulas[i]?.[j-1]||'';
+            const sources=[...cell(j).split(/\r?\n|\s*,\s*/),r?.getLinkUrl(),...(r?.getRuns()||[]).map(run=>run.getLinkUrl()),f.match(/^=HYPERLINK\("([^"]+)"/i)?.[1]];
+            return [...new Map(sources.filter(Boolean).map(s=>drivePhoto_(s,src.headers[j])).filter(Boolean).map(p=>{
+              allowedPhotos['photo:'+p.previewKey]=p.resourceKey||'-';
+              const {resourceKey,...photo}=p;return [photo.previewKey,photo];
+            })).values()];
+          });
           out.push({type:src.label,title:src.title.map(cell).filter(Boolean).join(' · ').slice(0,220),at:n[from+i].at,details,photos});
         });
         from=next;
@@ -467,5 +519,22 @@ function readToday(){
     }catch(err){warnings.push(src.label);}
   }
   out.sort((a,b)=>b.at.localeCompare(a.at));
-  return {date,loadedAt:new Date().toISOString(),rows:out,warnings};
+  const cache=CacheService.getUserCache(), entries=Object.entries(allowedPhotos);
+  try{for(let k=0;k<entries.length;k+=100)cache.putAll(Object.fromEntries(entries.slice(k,k+100)),600);}catch(_){}
+  return {month,loadedAt:new Date().toISOString(),rows:out,warnings};
+}
+
+function readPhoto(key){
+  requireViewer_();
+  if(typeof key!=='string'||!/^[\w-]{15,160}$/.test(key))return null;
+  const proof=CacheService.getUserCache().get('photo:'+key);
+  if(!proof)return null;
+  try{
+    const f=proof==='-'?DriveApp.getFileById(key):DriveApp.getFileByIdAndResourceKey(key,proof);
+    if(!/^image\//i.test(f.getMimeType()))return null;
+    const img=f.getThumbnail()||(f.getSize()<=1200000?f.getBlob():null);
+    if(!img||!/^image\/(jpeg|png|gif|webp)$/i.test(img.getContentType()))return null;
+    const bytes=img.getBytes();if(!bytes.length||bytes.length>1200000)return null;
+    return 'data:'+img.getContentType()+';base64,'+Utilities.base64Encode(bytes);
+  }catch(_){return null;}
 }
