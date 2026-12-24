@@ -58,7 +58,7 @@
       let id = location.hash.slice(1) || landing;
       if (id === HubConfig.dashboardRoute && desktop?.matches === false) id = landing;
       if (mobileApp && id === 'overview') id = landing;
-      let selected = modules.find((item) => item[0] === id);
+      let selected = modules.find((item) => item[0] === id && item[4] !== true);
       if (!selected && !['overview', 'forms', 'report', 'report-landscape', 'settings', 'pa-online', 'pa-work-report', bankRoute].includes(id)) id = landing;
       if (selected && id !== 'food' && !getName()) {
         id = landing;
@@ -139,10 +139,10 @@
         else (report.enter || report.render)();
       });
     }
-    for (const [id, title, path, symbol] of [...modules, ['pa-work-report', 'รายงานPA', null, 'check']]) {
+    for (const [id, title, path, symbol, standalone] of [...modules, ['pa-work-report', 'รายงานPA', null, 'check']]) {
       if (id === HubConfig.dashboardRoute) continue;
       const card = document.createElement('a');
-      card.href = '#' + id;
+      card.href = standalone === true ? path : '#' + id;
       card.className = 'card card-' + symbol;
       const mark = document.createElement('span');
       mark.className = 'card-icon';
