@@ -8,7 +8,7 @@
     ['general', 'ขยะทั่วไป · เทศบาล', 'https://oppemu.github.io/oppe-waste-general/modules/general/index.html?v=20261211-point-controls', 'report'],
     ['food', 'เก็บเศษอาหาร', 'https://oppemu.github.io/oppe-waste-food/modules/food/index.html?v=20261130-food-coworkers', 'bowl'],
     ['waste-point-cleaning', 'ทำความสะอาดจุดพักขยะ', 'https://oppemu.github.io/oppe-waste-waste-point-cleaning/modules/waste-point-cleaning/index.html?v=20261206-staff', 'check'],
-    ['waste-point-inspection', 'ตรวจจุดพักขยะ', 'https://oppemu.github.io/oppe-waste-waste-point-cleaning/modules/waste-point-inspection/index.html', 'check', true],
+    ['waste-point-inspection', 'ตรวจจุดพักขยะ', 'https://oppemu.github.io/oppe-waste-waste-point-cleaning/modules/waste-point-inspection/index.html', 'check'],
     ['fresh', 'รับพืชสด', 'https://oppemu.github.io/oppe-waste-fresh/modules/fresh/index.html', 'leaf'],
     ['humusquality', 'ผลิตฮิวมัส', 'https://oppemu.github.io/oppe-waste-humusquality/modules/humusquality/index.html', 'check'],
     ['sale', 'จำหน่ายผลผลิต', 'https://oppemu.github.io/oppe-waste-sale/modules/sale/index.html', 'bag'],

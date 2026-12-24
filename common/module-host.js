@@ -58,9 +58,9 @@
       let id = location.hash.slice(1) || landing;
       if (id === HubConfig.dashboardRoute && desktop?.matches === false) id = landing;
       if (mobileApp && id === 'overview') id = landing;
-      let selected = modules.find((item) => item[0] === id && item[4] !== true);
+      let selected = modules.find((item) => item[0] === id);
       if (!selected && !['overview', 'forms', 'report', 'report-landscape', 'settings', 'pa-online', 'pa-work-report', bankRoute].includes(id)) id = landing;
-      if (selected && id !== 'food' && !getName()) {
+      if (selected && id !== 'food' && id !== 'waste-point-inspection' && !getName()) {
         id = landing;
         selected = null;
         openProfile();
@@ -120,7 +120,8 @@
               ? 'allow-scripts allow-same-origin allow-modals allow-popups allow-popups-to-escape-sandbox'
               : 'allow-scripts allow-same-origin allow-modals allow-forms',
           );
-          frame.src = selected[2].startsWith('https://oppemu.github.io/oppe-waste-'+id+'/modules/'+id+'/') ? selected[2] : 'modules/' + selected[2];
+          const moduleRepo = id === 'waste-point-inspection' ? 'waste-point-cleaning' : id;
+          frame.src = selected[2].startsWith('https://oppemu.github.io/oppe-waste-'+moduleRepo+'/modules/'+id+'/') ? selected[2] : 'modules/' + selected[2];
           frame.addEventListener('load', () => {
             root.HubPhotoWarmup?.attach(frame,id);
             postProfile(frame);
@@ -139,10 +140,10 @@
         else (report.enter || report.render)();
       });
     }
-    for (const [id, title, path, symbol, standalone] of [...modules, ['pa-work-report', 'รายงานPA', null, 'check']]) {
+    for (const [id, title, path, symbol] of [...modules, ['pa-work-report', 'รายงานPA', null, 'check']]) {
       if (id === HubConfig.dashboardRoute) continue;
       const card = document.createElement('a');
-      card.href = standalone === true ? path : '#' + id;
+      card.href = '#' + id;
       card.className = 'card card-' + symbol;
       const mark = document.createElement('span');
       mark.className = 'card-icon';
