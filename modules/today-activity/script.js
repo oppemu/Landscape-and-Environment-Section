@@ -269,7 +269,7 @@ function demo(month,day){
  ].map(r=>({...r,at:new Intl.DateTimeFormat('sv-SE',{timeZone:tz,dateStyle:'short'}).format(new Date(r.at))===chosen?r.at:new Date(now).toISOString()}))};
 }
 // Read the selected month once, then switch dates from a local index.
-const months=new Map(),monthlyJobs=new Map();
+const months=new Map(),monthlyJobs=new Map(),emptyReports=[];
 const HIST_TTL=480000, CURRENT_TTL=120000;
 const shiftDate=(day,n)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 const selected=()=>{const day=$('monthMode').checked?'':$('day').value||key();return [day?day.slice(0,7):$('month').value||key().slice(0,7),day];};
@@ -284,19 +284,22 @@ function cachePhoto(k,data){
   photoCacheChars-=photoCache.get(evict).length;photoCache.delete(evict);
  }
 }
-function monthlyData(month,force=false){
+function sameReports(a,b){return a.length===b.length&&a.every((row,i)=>JSON.stringify(row)===JSON.stringify(b[i]));}
+function monthlyData(month,force=false,checkOnly=false){
  const entry=months.get(month), fresh=month===key().slice(0,7)?CURRENT_TTL:HIST_TTL;
- if(!force&&entry&&Date.now()-entry.at<fresh)return Promise.resolve(entry);
+ if(!force&&!checkOnly&&entry&&Date.now()-entry.at<fresh)return Promise.resolve(entry);
  if(monthlyJobs.has(month))return monthlyJobs.get(month);
- const request=live?new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).readMonth(month,'',!entry)):Promise.resolve(demo(month,''));
+ const request=live?new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).readMonth(month,'',!entry,checkOnly&&entry?.version!=null?entry.version:null)):Promise.resolve(demo(month,''));
  const job=request.then(result=>{
+  if(result.month===month&&result.unchanged===true&&entry){entry.at=Date.now();return entry;}
   if(result.month!==month||!Array.isArray(result.rows))throw Error('Month changed');
   const byDay=new Map();
   for(const row of result.rows){
    const d=key(new Date(row.at));if(!byDay.has(d))byDay.set(d,[]);byDay.get(d).push(row);
   }
   if(result.cover)cachePhoto(result.cover.key,result.cover.data);
-  const data={at:Date.now(),rows:result.rows,byDay,warnings:result.warnings||[]};
+  for(const [d,list] of byDay){const prior=entry?.byDay.get(d);if(prior&&sameReports(prior,list))byDay.set(d,prior);}
+  const data={at:Date.now(),rows:entry&&sameReports(entry.rows,result.rows)?entry.rows:result.rows,byDay,warnings:result.warnings||[],version:result.version??null};
   months.delete(month);months.set(month,data);while(months.size>3)months.delete(months.keys().next().value);
   return data;
  }).finally(()=>monthlyJobs.delete(month));
@@ -343,7 +346,7 @@ function scheduleWarm(month,day){
  },65);
 }
 async function showPeriod(entry,month,day,id){
- const period=day||month, next=day?(entry.byDay.get(day)||[]):entry.rows;
+ const period=day||month, next=day?(entry.byDay.get(day)||emptyReports):entry.rows;
  const switching=shown!==null&&lastMonth!==period;
  const changed=shown!==next, notices=[];
  if(!next.length)notices.push('ยังไม่มีรายงานใน'+(day?'วันที่เลือก':'เดือนที่เลือก'));
@@ -389,6 +392,22 @@ $('day').addEventListener('change',refresh);$('month').addEventListener('change'
 $('monthMode').addEventListener('change',()=>{const on=$('monthMode').checked;$('day').hidden=on;$('month').hidden=!on;if(on&&$('day').value)$('month').value=$('day').value.slice(0,7);refresh();});$('retry').addEventListener('click',()=>refresh(true));
 $('more').addEventListener('click',()=>{limit+=25;render();});
 $('prevDay').onclick=()=>stepPeriod(-1);$('nextDay').onclick=()=>stepPeriod(1);$('backToday').onclick=()=>{$('monthMode').checked=false;$('month').hidden=true;$('day').hidden=false;$('day').value=key();$('month').value=key().slice(0,7);refresh();};
-if(live){setInterval(()=>{const [m,d]=selected();if(!document.hidden&&m===key().slice(0,7)&&(!d||d===key()))refresh(true);},120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});}
+let checkingReports=false,lastFullRead=Date.now();
+async function checkReports(){
+ if(document.hidden||checkingReports||dialog.open)return;
+ const [month,day]=selected(),period=day||month,id=paintEpoch;
+ if(shown===null||lastMonth!==period||monthlyJobs.has(month))return;
+ checkingReports=true;
+ try{
+  const reconcile=Date.now()-lastFullRead>=120000,old=months.get(month);
+  const fresh=await monthlyData(month,reconcile,!reconcile);
+  if(reconcile)lastFullRead=Date.now();
+  if(id!==paintEpoch||lastMonth!==period||document.hidden||dialog.open)return;
+  const next=day?(fresh.byDay.get(day)||emptyReports):fresh.rows;
+  if(next!==shown||fresh.warnings.join(' · ')!==(old?.warnings||[]).join(' · '))await showPeriod(fresh,month,day,id);
+ }catch(_){/* Leave current reports available; retry on the next check. */}
+ finally{checkingReports=false;}
+}
+if(live){setInterval(checkReports,12000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(shown===null)refresh();else checkReports();}});}
 refresh();
 })();
