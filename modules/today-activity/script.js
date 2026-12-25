@@ -95,25 +95,41 @@ function summarizeActivity(row){
  }
  return [['วันที่ / เมื่อไร',when],['ใคร',who],['ทำอะไร',what],['ที่ไหน',where],['อย่างไร',how.join(' · ')||'ไม่ระบุวิธีหรือผลเพิ่มเติม']];
 }
+function reportSentence(row){
+ const result=Object.fromEntries(summarizeActivity(row));
+ const when=result['วันที่ / เมื่อไร'], who=result['ใคร'], action=result['ทำอะไร'], where=result['ที่ไหน'], how=result['อย่างไร'];
+ const dateValue=when.replace(/^วันที่บันทึก\s+/,'').split(' · ')[0];
+ const numeric=dateValue.match(/^(?:(\d{1,2})\/(\d{1,2})\/(\d{4})|(\d{4})-(\d\d)-(\d\d))$/);
+ let date=dateValue.replace(/พ\.\s*ศ\.\s*/g,'');
+ if(numeric){
+   const year=Number(numeric[3]||numeric[4]),month=Number(numeric[2]||numeric[5]),day=Number(numeric[1]||numeric[6]);
+   if(month>=1&&month<=12&&day>=1&&day<=31)date=fmt(Date.UTC(year>2400?year-543:year,month-1,day,5),{day:'numeric',month:'long',year:'numeric'}).replace(/พ\.\s*ศ\.\s*/g,'');
+ }
+ const recordedOnly=when.startsWith('บันทึกเมื่อ ')||when.startsWith('วันที่บันทึก ');
+ const header=when.startsWith('บันทึกเมื่อ ')?when.replace(/^บันทึกเมื่อ /,'บันทึกวันที่ ').replace(/พ\.\s*ศ\.\s*/g,'').replace(/\s*\([^)]*\)\s*$/,''):(recordedOnly?'บันทึกวันที่ ':'วันที่ ')+date;
+ const timePart=when.split(' · ')[1]||'';
+ const time=!recordedOnly&&/\d:\d/.test(timePart)?' เวลา '+timePart:'';
+ const members=who.split(' · '),person=members[0]?.match(/^(?:ไม่ระบุ|ผู้ร่วมงาน:|ผู้ควบคุม:)/)?'':members.shift();
+ const personText=person?person+' ':'มีรายงานว่า ';
+ const locations=where.split('\n').filter(Boolean);
+ const place=where.startsWith('ไม่ระบุ')?'':locations.length>1?' ที่ '+locations.length+' จุด ได้แก่ '+locations.join(', '):' ที่ '+where;
+ const actionText=/^(?:รายงานประจำวันภูมิทัศน์|ภาพงาน PA)$/.test(action)?'ปฏิบัติงานตามรายงาน':action;
+ const detail=how.startsWith('ไม่ระบุ')?'':' โดย'+how.replaceAll(' · ','; ');
+ const tails=members.filter(v=>/^(?:ผู้ร่วมงาน:|ผู้ควบคุม:)/.test(v)).join(' ');
+ return [header+time+' '+personText+actionText+place+detail,tails].filter(Boolean).join(' ');
+}
 function showDetail(row,photo,trigger){
  const box=$('detailContent');box.replaceChildren();openedFrom=trigger;dialog.scrollTop=0;
  $('detailTitle').textContent=row.type;
- $('detailDate').textContent='รายงานเหตุการณ์ 5W';
+ $('detailDate').textContent='รายงานเหตุการณ์';
  const content=add('div',box,'','detail-inner');
  if(photo){
   const media=add('figure',content,'','detail-media'),pic=add('img',media,'','detail-photo');pic.alt=photo.label;pic.referrerPolicy='no-referrer';
   pic.addEventListener('error',()=>{pic.remove();add('p',media,'แสดงตัวอย่างรูปไม่ได้','photo-error');},{once:true});
   if(live&&photo.previewKey)queueImage(photo,pic);else pic.src=photo.src;
  }
- const panel=add('section',content,'','detail-panel report-panel');
- const list=add('dl',panel);
- for(const [label,value] of summarizeActivity(row)){
-   const line=add('div',list);add('dt',line,label);
-   const field=add('dd',line);
-   const places=label==='ที่ไหน'?String(value).split('\n'):[value];
-   if(places.length>1){const locations=add('ol',field);for(const place of places)add('li',locations,place);}
-   else field.textContent=value;
- }
+ const panel=add('section',content,'','event-report');
+ add('p',panel,reportSentence(row),'event-sentence');
  if(photo){
   const footer=add('footer',content,'','detail-footer'),link=add('a',footer,'เปิดรูปต้นฉบับ ↗','original');
   link.href=photo.href;link.target='_blank';link.rel='noopener noreferrer';
