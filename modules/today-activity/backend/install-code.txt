@@ -449,6 +449,12 @@ function requireViewer_(){
 function timestamp_(value){
   if(value instanceof Date)return Number.isFinite(value.getTime())?value:null;
   let s=String(value).trim();
+  const thai=s.match(/^(\d{1,2})\s+(\S+)\s+(?:พ\.\s*ศ\.\s*)?(\d{4})(?:\s+(?:เวลา\s+)?(\d{1,2}:\d{2}(?::\d{2})?)(?:\s*น\.?)?)?$/);
+  if(thai){
+    const month=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'].indexOf(thai[2])+1;
+    if(!month)return null;
+    s=thai[1]+'/'+month+'/'+thai[3]+' '+(thai[4]||'00:00');
+  }
   if(/^(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{4}-\d\d-\d\d)$/.test(s))s+=' 00:00';
   if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d\d:?\d\d)$/.test(s)){
     const d=new Date(s);return Number.isFinite(d.getTime())?d:null;
