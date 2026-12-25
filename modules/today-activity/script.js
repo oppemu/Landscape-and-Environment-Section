@@ -54,15 +54,20 @@ function render(){
   }else starters[active]();
   add('p',card,caption(row),'tile-caption');
   if(slides.length>1){
-   const back=add('button',frame,'‹','carousel-prev'),next=add('button',frame,'›','carousel-next'),count=add('span',frame,'','carousel-count');
-   back.type=next.type='button';back.setAttribute('aria-label','รูปก่อนหน้า');next.setAttribute('aria-label','รูปถัดไป');
+   const count=add('span',frame,'','carousel-count');
    const update=()=>{
     track.style.transform='translateX(-'+(active*100)+'%)';frame.dataset.active=String(active+1);
     slides.forEach((el,i)=>{el.tabIndex=i===active?0:-1;el.setAttribute('aria-hidden',String(i!==active));});
     count.textContent=(active+1)+' / '+slides.length;
    };
-   frame.advance=(change,user)=>{active=(active+change+slides.length)%slides.length;if(user)frame.waitUntil=Date.now()+9000;starters[active]();update();};
-   back.onclick=()=>frame.advance(-1,true);next.onclick=()=>frame.advance(1,true);
+   frame.advance=(change,user)=>{
+     const idx=(active+change+slides.length)%slides.length;starters[idx]();
+     const image=slides[idx].querySelector('img');
+     if(!user&&image&&(!image.complete||!image.naturalWidth)&&!slides[idx].querySelector('.photo-placeholder'))return;
+     const hadFocus=slides[active]===document.activeElement;active=idx;if(user)frame.waitUntil=Date.now()+9000;update();
+     if(hadFocus&&user)slides[active].focus();
+   };
+   frame.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();frame.advance(e.key==='ArrowLeft'?-1:1,true);}});
    frame.addEventListener('touchstart',e=>{const t=e.touches[0];down=[t.clientX,t.clientY];},{passive:true});
    frame.addEventListener('touchend',e=>{if(!down)return;const t=e.changedTouches[0],dx=t.clientX-down[0],dy=t.clientY-down[1];down=null;if(Math.abs(dx)>38&&Math.abs(dx)>Math.abs(dy)*1.25){ignoreTap=Date.now()+350;frame.advance(dx<0?1:-1,true);}},{passive:true});
    update();if(liveSlides)liveSlides.observe(frame);else carousels.add(frame);
@@ -116,9 +121,10 @@ function demo(month,day){
   {type:'คัดแยกขยะกิจกรรมพิเศษ',title:'งานตัวอย่าง D',at:new Date(now-360000).toISOString(),details:[['งานที่ทำ','บันทึกผลคัดแยก']],photos:[]}
  ].map(r=>({...r,at:new Intl.DateTimeFormat('sv-SE',{timeZone:tz,dateStyle:'short'}).format(new Date(r.at))===chosen?r.at:new Date(now).toISOString()}))};
 }
-function fetchFeed(month,day){
+const recent=new Map();
+function fetchFeed(month,day,wantCover){
  if(!live)return Promise.resolve(demo(month,day));
- return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).readMonth(month,day));
+ return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).readMonth(month,day,wantCover));
 }
 const selected=()=>{const day=$('monthMode').checked?'':$('day').value||key();return [day?day.slice(0,7):$('month').value||key().slice(0,7),day];};
 function syncNav(){
@@ -135,17 +141,20 @@ async function refresh(){
  syncNav();
  if(loading){waiting=true;return;}loading=true;$('retry').hidden=true;
  const [month,day]=selected(), period=day||month;
- if(lastMonth!==period){rows=[];limit=25;render();}
+ const cached=recent.get(period);if(lastMonth!==period){rows=cached?.rows||[];limit=25;render();}
  if(!rows.length)$('status').textContent='กำลังโหลดกิจกรรม…';
  try{
-  const result=await fetchFeed(month,day);
+  const result=await fetchFeed(month,day,period!==lastMonth&&!cached);
   if((selected()[1]||selected()[0])!==period)return;
   if(result.month!==month)throw Error('Month changed');
+  const changed=lastMonth!==period||JSON.stringify(rows)!==JSON.stringify(result.rows);
   lastMonth=period;rows=result.rows;
+  if(result.cover?.key&&result.cover?.data)photoCache.set(result.cover.key,result.cover.data);
+  recent.delete(period);recent.set(period,{rows});while(recent.size>4)recent.delete(recent.keys().next().value);
   const notices=[];
   if(!rows.length)notices.push('ยังไม่มีรายงานใน'+(day?'วันที่เลือก':'เดือนที่เลือก'));
   if(result.warnings.length)notices.push('บางชีทยังอ่านไม่ได้: '+result.warnings.join(' · '));
-  $('status').textContent=notices.join(' · ');render();
+  $('status').textContent=notices.join(' · ');if(changed)render();
  }catch(e){$('status').textContent=/permission|insufficient|สิทธิ์|authorization|scope/i.test(String(e?.message||e))?'เปิดข้อมูลไม่ได้ด้วยสิทธิ์บัญชีนี้':'โหลดรายงานไม่สำเร็จ ลองใหม่อีกครั้ง';$('retry').hidden=false;}
  finally{loading=false;if(waiting){waiting=false;refresh();}}
 }
