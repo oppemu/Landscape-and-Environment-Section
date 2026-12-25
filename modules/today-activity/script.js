@@ -1,6 +1,24 @@
 (() => {
 'use strict';
-const $=id=>document.getElementById(id), {tz,live:liveMode}=window.TODAY_CONFIG, live=liveMode===true||!!window.google?.script?.run;
+const $=id=>document.getElementById(id), {tz,live:liveMode}=window.TODAY_CONFIG;
+const embedded=new URLSearchParams(location.search).get('embed')==='1';
+const hub=(()=>{try{return embedded&&parent!==window&&parent.location.origin===location.origin?parent:null;}catch(_){return null;}})();
+const live=embedded||liveMode===true||!!window.google?.script?.run;
+const isHidden=()=>document.hidden||(!!hub&&hub.location.hash!=='#today-activity');
+function readActivity(method,...args){
+ if(embedded){
+  const transport=hub?.TodayActivityData;
+  if(!transport||typeof transport[method]!=='function'){
+   return Promise.reject(Object.assign(new Error('ยังไม่ได้เชื่อมข้อมูลกิจกรรมจริงกับหน้าในแอป'),{code:'GALLERY_SOURCE_UNAVAILABLE'}));
+  }
+  return Promise.resolve().then(()=>transport[method](...args));
+ }
+ return new Promise((resolve,reject)=>{
+  const rpc=window.google?.script?.run;
+  if(!rpc){reject(new Error('ยังไม่ได้เชื่อมข้อมูลกิจกรรม'));return;}
+  rpc.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args);
+ });
+}
 let rows=[], loading=false, lastMonth='', limit=25, waiting=false;
 const add=(tag,parent,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e};
 const fmt=(date,options)=>new Intl.DateTimeFormat('th-TH',{timeZone:tz,...options}).format(new Date(date));
@@ -141,7 +159,7 @@ dialog.addEventListener('click',e=>{if(e.target===dialog){const b=dialog.getBoun
 dialog.addEventListener('close',()=>{const previous=openedFrom;openedFrom=null;if(previous?.isConnected)previous.focus();$('detailContent').replaceChildren();});
 const carousels=new Set(),reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const liveSlides='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){carousels.add(e.target);e.target.prefetch?.();}else carousels.delete(e.target);})):null;
-setInterval(()=>{if(document.hidden||dialog.open||reduced.matches)return;for(const el of carousels)if(Date.now()>=(el.waitUntil||0))el.advance?.(1,false);},800);
+setInterval(()=>{if(isHidden()||dialog.open||reduced.matches)return;for(const el of carousels)if(Date.now()>=(el.waitUntil||0))el.advance?.(1,false);},800);
 function render(){
  const photoRows=rows.filter(row=>row.photos.length),textRows=rows.filter(row=>!row.photos.length);
  priorityPhoto=true;
@@ -205,7 +223,7 @@ let preparedCovers=new Map();
 function lookupPhoto(photo, img, warm=false){
  const key=photo.previewKey,cached=photoCache.get(key);
  if(cached){if(img)img.src=cached;return;}
- if(!window.google?.script?.run){if(img)img.src=photo.src;return;}
+ if(!live){if(img)img.src=photo.src;return;}
  let job=requests.get(key);
  if(!job){job={photo,targets:new Set(),pending:false,warm:false,waiters:[]};requests.set(key,job);}
  if(img)job.targets.add(img);if(warm)job.warm=true;
@@ -232,12 +250,12 @@ function prepareCover(photo,epoch){
 }
 function pumpImages(){
  photoTimer=0;
- if(document.hidden&&!photoBatches)return;
+ if(isHidden()&&!photoBatches)return;
  for(const [key,item] of requests)if(!item.pending&&!item.warm&&![...item.targets].some(e=>e.isConnected)&&!item.waiters.some(w=>w.epoch===paintEpoch))requests.delete(key);
  while(photoBatches<3){
   const candidates=[...requests].filter(([,item])=>!item.pending);
   const front=candidates.filter(([,item])=>[...item.targets].some(e=>e.isConnected)||item.waiters.some(w=>w.epoch===paintEpoch));
-  const warm=front.length===0;if(warm&&(warmBatches>=2||document.hidden))return;
+  const warm=front.length===0;if(warm&&(warmBatches>=2||isHidden()))return;
   const batch=(warm?candidates.filter(([,item])=>item.warm):front).slice(0,warm?5:priorityPhoto&&!front.some(([,item])=>item.waiters.some(w=>w.epoch===paintEpoch))?1:5);
   if(!batch.length)return;
   for(const [,item] of batch)item.pending=true;
@@ -252,7 +270,7 @@ function pumpImages(){
    }
    photoBatches--;if(warm)warmBatches--;markWarmState();pumpImages();
   };
-  google.script.run.withSuccessHandler(finish).withFailureHandler(()=>finish(null)).readPhotos(batch.map(([key])=>key));
+  readActivity('readPhotos',batch.map(([key])=>key)).then(finish,()=>finish(null));
  }
 }
 function demo(month,day){
@@ -289,7 +307,7 @@ function monthlyData(month,force=false,checkOnly=false){
  const entry=months.get(month), fresh=month===key().slice(0,7)?CURRENT_TTL:HIST_TTL;
  if(!force&&!checkOnly&&entry&&Date.now()-entry.at<fresh)return Promise.resolve(entry);
  if(monthlyJobs.has(month))return monthlyJobs.get(month);
- const request=live?new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).readMonth(month,'',!entry,checkOnly&&entry?.version!=null?entry.version:null)):Promise.resolve(demo(month,''));
+ const request=live?readActivity('readMonth',month,'',!entry,checkOnly&&entry?.version!=null?entry.version:null):Promise.resolve(demo(month,''));
  const job=request.then(result=>{
   if(result.month===month&&result.unchanged===true&&entry){entry.at=Date.now();return entry;}
   if(result.month!==month||!Array.isArray(result.rows))throw Error('Month changed');
@@ -326,7 +344,7 @@ function markWarmState(){
 }
 function scheduleWarm(month,day){
  clearTimeout(warmTimer);const epoch=++preloadEpoch;
- if(!live||document.hidden){warmTargets={back:[],next:[]};markWarmState();return;}
+ if(!live||isHidden()){warmTargets={back:[],next:[]};markWarmState();return;}
  const entry=months.get(month);if(!entry)return;
  const anchor=day||[...entry.byDay.keys()].sort().at(-1)||month+'-01';
  const dateNum=d=>Number(d.slice(-2));
@@ -336,7 +354,7 @@ function scheduleWarm(month,day){
  warmTargets={back:day?forDay(shiftDate(day,-1)).slice(0,5).map(p=>p.previewKey):[],next:day?forDay(shiftDate(day,1)).slice(0,5).map(p=>p.previewKey):[]};
  protectedCovers=new Set(dates.flatMap(d=>forDay(d).slice(0,5).map(p=>p.previewKey)));markWarmState();
  warmTimer=setTimeout(()=>{
-   if(epoch!==preloadEpoch||document.hidden)return;
+   if(epoch!==preloadEpoch||isHidden())return;
    const visibleDays=dates.filter(d=>d!==day);
    const priority=[...dates.flatMap(d=>forDay(d).slice(0,5)),...visibleDays.flatMap(d=>forDay(d).slice(5,25)),...dates.flatMap(d=>forDay(d).slice(d===day?5:25))];
    const wanted=new Map(priority.map(p=>[p.previewKey,p]));
@@ -385,7 +403,7 @@ async function refresh(options){
   const data=await monthlyData(month,force);
   if(id!==paintEpoch||(selected()[1]||selected()[0])!==period)return;
   await showPeriod(data,month,day,id);
- }catch(e){if(id!==paintEpoch)return;$('status').textContent=/permission|insufficient|สิทธิ์|authorization|scope/i.test(String(e?.message||e))?'เปิดข้อมูลไม่ได้ด้วยสิทธิ์บัญชีนี้':'โหลดรายงานไม่สำเร็จ ลองใหม่อีกครั้ง';$('retry').hidden=false;}
+ }catch(e){if(id!==paintEpoch)return;$('status').textContent=/permission|insufficient|สิทธิ์|authorization|scope/i.test(String(e?.message||e))?'เปิดข้อมูลไม่ได้ด้วยสิทธิ์บัญชีนี้':(e?.code==='GALLERY_SOURCE_UNAVAILABLE'?'ยังไม่ได้เชื่อมข้อมูลจริงในแอป':'โหลดรายงานไม่สำเร็จ ลองใหม่อีกครั้ง');$('retry').hidden=false;}
 }
 $('demo').hidden=live;$('day').value=key();$('month').value=key().slice(0,7);
 $('day').addEventListener('change',refresh);$('month').addEventListener('change',refresh);
@@ -394,7 +412,7 @@ $('more').addEventListener('click',()=>{limit+=25;render();});
 $('prevDay').onclick=()=>stepPeriod(-1);$('nextDay').onclick=()=>stepPeriod(1);$('backToday').onclick=()=>{$('monthMode').checked=false;$('month').hidden=true;$('day').hidden=false;$('day').value=key();$('month').value=key().slice(0,7);refresh();};
 let checkingReports=false,lastFullRead=Date.now();
 async function checkReports(){
- if(document.hidden||checkingReports||dialog.open)return;
+ if(isHidden()||checkingReports||dialog.open)return;
  const [month,day]=selected(),period=day||month,id=paintEpoch;
  if(shown===null||lastMonth!==period||monthlyJobs.has(month))return;
  checkingReports=true;
@@ -402,12 +420,12 @@ async function checkReports(){
   const reconcile=Date.now()-lastFullRead>=120000,old=months.get(month);
   const fresh=await monthlyData(month,reconcile,!reconcile);
   if(reconcile)lastFullRead=Date.now();
-  if(id!==paintEpoch||lastMonth!==period||document.hidden||dialog.open)return;
+  if(id!==paintEpoch||lastMonth!==period||isHidden()||dialog.open)return;
   const next=day?(fresh.byDay.get(day)||emptyReports):fresh.rows;
   if(next!==shown||fresh.warnings.join(' · ')!==(old?.warnings||[]).join(' · '))await showPeriod(fresh,month,day,id);
  }catch(_){/* Leave current reports available; retry on the next check. */}
  finally{checkingReports=false;}
 }
-if(live){setInterval(checkReports,12000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(shown===null)refresh();else checkReports();}});}
+if(live){setInterval(checkReports,12000);document.addEventListener('visibilitychange',()=>{if(!isHidden()){if(shown===null)refresh();else checkReports();}});}
 refresh();
 })();
