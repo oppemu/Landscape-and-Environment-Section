@@ -27,27 +27,92 @@ const titleLabels={
  'หลักฐานคำขอคลัง':['คำสั่ง'],
  'ธนาคารขยะรายเดือน':['ประเภทขยะ']
 };
+function summarizeActivity(row){
+ const details=Object.fromEntries(row.details);
+ const values=(row.title&&row.title!==row.type)?row.title.split(' · '):[], labels=titleLabels[row.type]||[];
+ const titles=row.titleFields||Object.fromEntries(labels.length===values.length?values.map((v,i)=>[labels[i],v]):[]);
+ const val=(...keys)=>keys.map(k=>String(details[k]??titles[k]??'').trim()).find(v=>v&&v!=='-'&&v!=='–')||'';
+ const many=(arr,n=3)=>{const a=[...new Set(arr.filter(Boolean))];return a.length>n?a.slice(0,n).join(', ')+' และอีก '+(a.length-n)+' รายการ':a.join(', ');};
+ const clean=val('ผู้ปฏิบัติงาน','ชื่อผู้ปฏิบัติงาน','ผู้ตรวจ','ผู้ตรวจหรือผู้ปฏิบัติงาน','ผู้บันทึก','ชื่อผู้บันทึก','ผู้รายงาน');
+ const detailedWork=[...Array.from({length:5},(_,i)=>val('รายละเอียดงาน '+(i+1))),val('รายละเอียดงาน (ผู้ควบคุมงาน)')];
+ const team=val('ผู้ปฏิบัติงานร่วม')||many(detailedWork.flatMap(w=>[...w.matchAll(/\(\s*ร่วม\s*:\s*([^)]*)\)/g)].map(m=>m[1])),5),lead=val('ชื่อผู้ควบคุมงาน');
+ const who=[clean,team&&('ผู้ร่วมงาน: '+team),lead&&('ผู้ควบคุม: '+lead)].filter(Boolean).join(' · ')||'ไม่ระบุผู้ปฏิบัติงาน';
+ const rawPlaces=[val('สถานที่','จุดพักขยะ','หน่วยงาน / อาคาร','หน่วยงาน','ส่วนงาน','ชื่อส่วนงาน','จุดคัดแยก'),...Array.from({length:5},(_,i)=>val('สถานที่ '+(i+1))),val('สถานที่ (ผู้ควบคุมงาน)')].filter(Boolean);
+ const places=[...new Set(rawPlaces.flatMap(v=>v.split(/\s*\|\s*|\n+/).map(s=>s.replace(/^\s*\d+\.\s*/,'').replace(/\s*\([^)]*(?:กก\.|กิโลกรัม|ถัง)[^)]*\)\s*$/,'').trim()).filter(Boolean)))];
+ const where=places.join('\n')||'ไม่ระบุสถานที่';
+ const d=val('วันที่ปฏิบัติงาน','วันที่เก็บ','วันที่รับ','วันที่ตรวจ','วันที่เข้าเก็บ','วันที่แจ้ง','วัน/เดือน/ปี','วันที่จัดกิจกรรม','วันที่รายการ','วันที่')||val('เริ่มตรวจ','ตรวจเสร็จ').match(/^(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d\d-\d\d)/)?.[0]||'';
+ const clock=(...keys)=>val(...keys).match(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/)?.[0]||'';
+ const from=clock('เริ่มตรวจ','เวลาเริ่ม','เวลาเข้า'),to=clock('ตรวจเสร็จ','เวลาเสร็จ','เวลาออก'),exact=clock('เวลาเก็บ','เวลาปฏิบัติงาน');
+ const reported=fmt(row.at,{dateStyle:'long',timeStyle:'short'})+' น.';
+ const clockText=from&&to?from+'–'+to:from?'เริ่ม '+from:to?'เสร็จ '+to:exact;
+ const when=d||clockText?[d||('วันที่บันทึก '+fmt(row.at,{dateStyle:'long'})),clockText?clockText+' น.':'ไม่ระบุเวลาทำงาน'].join(' · '):'บันทึกเมื่อ '+reported+' (ไม่ระบุเวลาทำงาน)';
+ const num=(v,u)=>v?(/^[\d.,]+$/.test(v)?v+' '+u:v):'';
+ let what=row.type, how=[];
+ switch(row.type){
+  case 'เก็บเศษอาหาร': {
+   const a=num(val('จำนวนถัง'),'ถัง'),b=num(val('น้ำหนัก (กิโลกรัม)','น้ำหนัก'),'กก.');
+   if(a||b)how.push('เก็บได้ '+[a,b&&'น้ำหนักรวม '+b].filter(Boolean).join(' '));
+   if(val('ปัญหาที่พบ'))how.push('ปัญหาที่บันทึก: '+val('ปัญหาที่พบ'));break;
+  }
+  case 'ทำความสะอาดจุดพักขยะ': {
+   const a=val('ผลการทำความสะอาด'),b=val('เทศบาลมาเก็บไหม');if(a)how.push(a);
+   if(b)how.push('สถานะการเก็บขยะของเทศบาล: '+b);
+   if(val('คราบน้ำขยะหรือน้ำขัง'))how.push('ผลดูคราบและน้ำขัง: '+val('คราบน้ำขยะหรือน้ำขัง'));break;
+  }
+  case 'ตรวจจุดพักขยะ': {
+   const a=val('ความสะอาดพื้นและรอบจุด','ความสะอาด');if(a)how.push('พื้นและรอบจุด'+a);
+   const findings=[['กลิ่นเหม็น','มีกลิ่นเหม็น'],['ขยะตกค้าง','มีขยะตกค้าง'],['มีน้ำขัง','มีน้ำขัง'],['น้ำขัง','มีน้ำขัง'],['มีน้ำไหลลงดินหรือถนน','มีน้ำไหลลงดินหรือถนน'],['ของมีคมหรือสิ่งกีดขวางทางเข้า','พบของมีคมหรือทางเข้ามีสิ่งกีดขวาง']];
+   const positives=findings.filter(([k])=>val(k)==='มี').map(([,v])=>v),negatives=findings.filter(([k])=>val(k)==='ไม่มี').map(([k])=>k.replace(/^มี/,''));
+   if(positives.length)how.push(many(positives,6));
+   if(negatives.length)how.push('ไม่พบ'+many(negatives,6));break;
+  }
+  case 'รายงานประจำวันภูมิทัศน์': {
+   const work=detailedWork.map(w=>w.replace(/\s*\(\s*ร่วม\s*:[^)]*\)/g,'').trim());
+   what=many(work,3)||'ปฏิบัติงานภูมิทัศน์';const qty=num(val('จำนวนกระถาง'),'กระถาง');
+   if(qty)how.push('ใช้ต้นไม้ '+qty+(val('ชนิดต้นไม้ที่ใช้ประดับ')?' ('+val('ชนิดต้นไม้ที่ใช้ประดับ')+')':''));
+   if(val('อื่น ๆ'))how.push(val('อื่น ๆ'));break;
+  }
+  case 'ขยะทั่วไป': {
+   what='เก็บขยะทั่วไป';for(const [k,t] of [['น้ำหนักก่อนเก็บ (กิโลกรัม)','น้ำหนักก่อนเก็บ '],['น้ำหนักหลังเก็บ (กิโลกรัม)','หลังเก็บ '],['ส่วนต่าง (กิโลกรัม)','ส่วนต่าง ']])if(val(k))how.push(t+num(val(k),'กก.'));break;
+  }
+  case 'รับพืชสด': {
+   if(val('ประเภทพืชสด'))what='รับพืชสดประเภท '+val('ประเภทพืชสด');if(val('น้ำหนัก (กิโลกรัม)'))how.push('รับเข้า '+num(val('น้ำหนัก (กิโลกรัม)'),'กก.'));break;
+  }
+  case 'ผลิตฮิวมัส': {
+   what='ตรวจคุณภาพฮิวมัส';if(val('ปริมาณที่ตรวจ'))how.push('ปริมาณที่ตรวจ '+val('ปริมาณที่ตรวจ'));
+   if(val('ความชื้น'))how.push('ความชื้น '+val('ความชื้น'));if(val('กลิ่น'))how.push('ผลตรวจกลิ่น: '+val('กลิ่น'));break;
+  }
+  case 'จำหน่ายปุ๋ย': {
+   if(val('ชนิดปุ๋ย'))what='จำหน่าย'+val('ชนิดปุ๋ย');if(val('จำนวนถุง'))how.push('จำนวน '+num(val('จำนวนถุง'),'ถุง'));if(val('น้ำหนัก (กก.)'))how.push('น้ำหนัก '+num(val('น้ำหนัก (กก.)'),'กก.'));break;
+  }
+  case 'ขยะอันตรายแยก':case 'ขยะกำพร้า':case 'คัดแยกขยะกิจกรรมพิเศษ':{
+   const kind=val('ชนิดขยะ','ประเภทขยะ','ขยะ'),amount=val('น้ำหนักรวมรายการ (กิโลกรัม)','น้ำหนักขยะกำพร้ารวม (กิโลกรัม)','น้ำหนักรวม (กก.)','น้ำหนัก');
+   if(kind)how.push('รายการขยะ: '+kind);if(amount)how.push('น้ำหนักที่รายงาน '+num(amount,'กก.'));if(val('หมายเหตุ'))how.push(val('หมายเหตุ'));break;
+  }
+  case 'หลักฐานคำขอคลัง':if(val('คำสั่ง'))what='ดำเนินการคลัง: '+val('คำสั่ง');break;
+  case 'ภาพงาน PA':what=val('รายละเอียดงาน')||row.type;break;
+  case 'ธนาคารขยะรายเดือน':if(val('ประเภทขยะ'))what='รายงานธนาคารขยะ: '+val('ประเภทขยะ');if(val('ปริมาณรับซื้อ'))how.push('รับซื้อ '+val('ปริมาณรับซื้อ')+' '+val('หน่วย'));break;
+ }
+ return [['วันที่ / เมื่อไร',when],['ใคร',who],['ทำอะไร',what],['ที่ไหน',where],['อย่างไร',how.join(' · ')||'ไม่ระบุวิธีหรือผลเพิ่มเติม']];
+}
 function showDetail(row,photo,trigger){
  const box=$('detailContent');box.replaceChildren();openedFrom=trigger;dialog.scrollTop=0;
  $('detailTitle').textContent=row.type;
- $('detailDate').textContent=fmt(row.at,{dateStyle:'long',timeStyle:'short'})+' น.';
+ $('detailDate').textContent='รายงานเหตุการณ์ 5W';
  const content=add('div',box,'','detail-inner');
  if(photo){
   const media=add('figure',content,'','detail-media'),pic=add('img',media,'','detail-photo');pic.alt=photo.label;pic.referrerPolicy='no-referrer';
   pic.addEventListener('error',()=>{pic.remove();add('p',media,'แสดงตัวอย่างรูปไม่ได้','photo-error');},{once:true});
   if(live&&photo.previewKey)queueImage(photo,pic);else pic.src=photo.src;
  }
- const values=(row.title&&row.title!==row.type)?row.title.split(' · '):[],labels=titleLabels[row.type]||[];
- const meta=values.map((v,i)=>[labels.length===values.length?labels[i]:'ข้อมูลรายงาน',v]);
- if(meta.length||row.details.length){
-  const panel=add('section',content,'','detail-panel');add('h3',panel,'รายละเอียดงาน');
-  const list=add('dl',panel);
-  for(const [label,value] of [...meta,...row.details]){
+ const panel=add('section',content,'','detail-panel report-panel');
+ const list=add('dl',panel);
+ for(const [label,value] of summarizeActivity(row)){
    const line=add('div',list);add('dt',line,label);
-   const description=add('dd',line), parts=(/สถานที่/.test(label)?String(value).split(/\s+\|\s+|\n+/):[value]);
-   if(parts.length>1){const places=add('ol',description);for(const v of parts)add('li',places,v.replace(/^\d+\.\s*/,''));}
-   else description.textContent=value;
-  }
+   const field=add('dd',line);
+   const places=label==='ที่ไหน'?String(value).split('\n'):[value];
+   if(places.length>1){const locations=add('ol',field);for(const place of places)add('li',locations,place);}
+   else field.textContent=value;
  }
  if(photo){
   const footer=add('footer',content,'','detail-footer'),link=add('a',footer,'เปิดรูปต้นฉบับ ↗','original');
