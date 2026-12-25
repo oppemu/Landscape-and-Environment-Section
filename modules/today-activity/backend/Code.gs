@@ -487,7 +487,8 @@ function readMonth(month,day){
   requireViewer_();
   const sheetId=PropertiesService.getScriptProperties().getProperty('SOURCE_SPREADSHEET_ID');
   if(!sheetId)throw Error('ยังไม่ได้ตั้งค่าฐานข้อมูล');
-  const book=SpreadsheetApp.openById(sheetId), sheetMap=new Map(book.getSheets().map(s=>[s.getSheetId(),s]));
+  const metadata=Sheets.Spreadsheets.get(sheetId,{fields:'properties(timeZone),sheets(properties(sheetId,title))'});
+  const sheetMap=new Map((metadata.sheets||[]).map(s=>[s.properties.sheetId,s.properties.title]));
   const [y,m]=month.split('-').map(Number);
   let start=Date.UTC(y,m-1,1)-7*3600000,end=Date.UTC(y,m,1)-7*3600000;
   if(day){
@@ -495,40 +496,56 @@ function readMonth(month,day){
     const d=timestamp_(day);if(!d)throw Error('วันที่เลือกไม่ถูกต้อง'); start=d.getTime();end=start+86400000;
   }
   const out=[],warnings=[], allowedPhotos={};
+  const tasks=[], runs=[];
   for(const src of SOURCES){
-    try{
-      const sheet=sheetMap.get(src.id);if(!sheet)throw Error('sheet');
-      const width=Math.max(...Object.keys(src.headers).map(Number));
-      const head=sheet.getRange(1,1,1,width).getDisplayValues()[0];
-      if(Object.entries(src.headers).some(([idx,label])=>head[idx-1].trim()!==label))throw Error('schema');
-      const count=sheet.getLastRow()-1;if(count<=0)continue;
-      const stamps=sheet.getRange(2,src.at,count,1).getValues();
-      const n=[];
-      for(let i=0;i<stamps.length;i++){
-        const stamp=timestamp_(stamps[i][0]), ms=stamp?.getTime();
-        if(ms>=start&&ms<end)n.push({i:i+2,at:stamp.toISOString()});
+    const name=sheetMap.get(src.id);
+    if(!name){warnings.push(src.label);continue;}
+    const title="'"+name.replace(/'/g,"''")+"'",width=Math.max(...Object.keys(src.headers).map(Number));
+    const col=column_(src.at);
+    tasks.push({src,title,width,col});
+  }
+  if(tasks.length){
+    const stampRanges=tasks.flatMap(t=>[t.title+'!A1:'+column_(t.width)+'1',t.title+'!'+t.col+'2:'+t.col]);
+    const result=Sheets.Spreadsheets.Values.batchGet(sheetId,{ranges:stampRanges,valueRenderOption:'UNFORMATTED_VALUE',dateTimeRenderOption:'SERIAL_NUMBER'}).valueRanges||[];
+    tasks.forEach(({src,title,width},i)=>{
+      const head=result[i*2]?.values?.[0]||[];
+      if(Object.entries(src.headers).some(([idx,label])=>String(head[idx-1]??'').trim()!==label)){warnings.push(src.label);return;}
+      const stamps=result[i*2+1]?.values||[], matches=[];
+      stamps.forEach(([v],i)=>{
+        const stamp=typeof v==='number'&&v>30000&&v<120000?serialStamp_(v,metadata.properties?.timeZone||TZ):timestamp_(v);
+        const ms=stamp?.getTime();
+        if(ms>=start&&ms<end)matches.push({row:i+2,at:stamp.toISOString()});
+      });
+      for(let i=0;i<matches.length;){
+        let j=i+1;while(j<matches.length&&matches[j].row===matches[j-1].row+1&&j-i<150)j++;
+        const first=matches[i].row,endRow=matches[j-1].row;
+        runs.push({src,startRow:first-1,stamps:matches.slice(i,j),range:title+'!A'+first+':'+column_(width)+endRow});i=j;
       }
-      for(let from=0;from<n.length;){
-        let next=from+1;while(next<n.length&&n[next].i===n[next-1].i+1&&next-from<150)next++;
-        const range=sheet.getRange(n[from].i,1,next-from,width),data=range.getDisplayValues();
-        const rich=src.photos.length?range.getRichTextValues():[], formulas=src.photos.length?range.getFormulas():[];
-        data.forEach((row,i)=>{
-          const cell=j=>String(row[j-1]??'').trim();
-          if(row.some(value=>/^TEST(?:-|_|\b)/i.test(String(value).trim())))return;
-          const details=src.details.filter(j=>cell(j)).map(j=>[src.headers[j]==='กลิ่นผิดปกติ'?'กลิ่นเหม็น':src.headers[j],cell(j).slice(0,600)]);
-          const photos=src.photos.flatMap(j=>{
-            const r=rich[i]?.[j-1], f=formulas[i]?.[j-1]||'';
-            const sources=[...cell(j).split(/\r?\n|\s*,\s*/),r?.getLinkUrl(),...(r?.getRuns()||[]).map(run=>run.getLinkUrl()),f.match(/^=HYPERLINK\("([^"]+)"/i)?.[1]];
-            return [...new Map(sources.filter(Boolean).map(s=>drivePhoto_(s,src.headers[j])).filter(Boolean).map(p=>{
-              allowedPhotos['photo:'+p.previewKey]=p.resourceKey||'-';
-              const {resourceKey,...photo}=p;return [photo.previewKey,photo];
-            })).values()];
-          });
-          out.push({type:src.label,title:src.title.map(cell).filter(Boolean).join(' · ').slice(0,220),at:n[from+i].at,details,photos});
+    });
+  }
+  for(let offset=0;offset<runs.length;offset+=25){
+    const part=runs.slice(offset,offset+25),byKey=new Map(part.map(r=>[r.src.id+':'+r.startRow,r]));
+    const grid=Sheets.Spreadsheets.get(sheetId,{ranges:part.map(r=>r.range),fields:'sheets(properties(sheetId),data(startRow,rowData(values(formattedValue,hyperlink,textFormatRuns(format(link(uri)),startIndex),userEnteredValue(formulaValue)))))'});
+    const heard=new Set();
+    for(const sheet of grid.sheets||[])for(const data of sheet.data||[]){
+      const k=sheet.properties.sheetId+':'+(data.startRow||0),match=byKey.get(k);if(!match)continue;heard.add(k);
+      const {src,stamps}=match;
+      (data.rowData||[]).forEach((entry,i)=>{
+        if(!stamps[i])return;
+        const cells=entry.values||[], cell=j=>String(cells[j-1]?.formattedValue??'').trim();
+        if(cells.some(v=>/^TEST(?:-|_|\b)/i.test(String(v?.formattedValue??'').trim())))return;
+        const details=src.details.filter(j=>cell(j)).map(j=>[src.headers[j]==='กลิ่นผิดปกติ'?'กลิ่นเหม็น':src.headers[j],cell(j).slice(0,600)]);
+        const photos=src.photos.flatMap(j=>{
+          const v=cells[j-1]||{}, formula=v.userEnteredValue?.formulaValue||'';
+          const links=[...cell(j).split(/\r?\n|\s*,\s*/),v.hyperlink,...(v.textFormatRuns||[]).map(x=>x.format?.link?.uri),formula.match(/^=HYPERLINK\("([^"]+)"/i)?.[1]];
+          return [...new Map(links.filter(Boolean).map(s=>drivePhoto_(s,src.headers[j])).filter(Boolean).map(p=>{
+            allowedPhotos['photo:'+p.previewKey]=p.resourceKey||'-';const {resourceKey,...photo}=p;return [photo.previewKey,photo];
+          })).values()];
         });
-        from=next;
-      }
-    }catch(err){warnings.push(src.label);}
+        out.push({type:src.label,title:src.title.map(cell).filter(Boolean).join(' · ').slice(0,220),at:stamps[i].at,details,photos});
+      });
+    }
+    for(const [k,r] of byKey)if(!heard.has(k)&&!warnings.includes(r.src.label))warnings.push(r.src.label);
   }
   out.sort((a,b)=>b.at.localeCompare(a.at));
   const cache=CacheService.getUserCache(), entries=Object.entries(allowedPhotos);
@@ -549,4 +566,10 @@ function readPhoto(key){
     const bytes=img.getBytes();if(!bytes.length||bytes.length>1200000)return null;
     return 'data:'+img.getContentType()+';base64,'+Utilities.base64Encode(bytes);
   }catch(_){return null;}
+}
+
+function column_(n){let s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26);}return s;}
+function serialStamp_(value,tz){
+ const local=new Date(Date.UTC(1899,11,30)+Math.round(value*86400)*1000);
+ return Utilities.parseDate(local.toISOString().slice(0,19),tz,"yyyy-MM-dd'T'HH:mm:ss");
 }
