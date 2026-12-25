@@ -434,10 +434,11 @@ const SOURCES=[
    "5": "รหัสไฟล์ภาพหลักฐาน"
   }
  }
+,{"id":2451007,"label":"ธนาคารขยะรายเดือน","at":13,"title":[6],"details":[2,7,8,9,10,11],"photos":[],"headers":{"2":"เดือนรายงาน","6":"ประเภทขยะ","7":"หน่วย","8":"ปริมาณรับซื้อ","9":"จำนวนเงินรับซื้อ (บาท)","10":"จำนวนเงินขาย (บาท)","11":"กำไรจากการขาย (บาท)","13":"วันเวลานำเข้า"}}
 ];
 function doGet(){
   requireViewer_();
-  return HtmlService.createTemplateFromFile('Index').evaluate().setTitle('กิจกรรมรายเดือน')
+  return HtmlService.createTemplateFromFile('Index').evaluate().setTitle('กิจกรรมวันนี้')
     .addMetaTag('viewport','width=device-width, initial-scale=1');
 }
 function include_(name){return HtmlService.createHtmlOutputFromFile(name).getContent();}
@@ -481,13 +482,18 @@ function drivePhoto_(raw,label){
   return {label,previewKey:id,resourceKey:rk||'',src:'https://drive.google.com/thumbnail?id='+id+'&sz=w480'+(rk?'&resourcekey='+rk:''),
     href:'https://drive.google.com/file/d/'+id+'/view'+(rk?'?resourcekey='+rk:'')};
 }
-function readMonth(month){
+function readMonth(month,day){
   if(!/^(?:20\d{2})-(?:0[1-9]|1[0-2])$/.test(String(month)))throw Error('เดือนที่เลือกไม่ถูกต้อง');
   requireViewer_();
   const sheetId=PropertiesService.getScriptProperties().getProperty('SOURCE_SPREADSHEET_ID');
   if(!sheetId)throw Error('ยังไม่ได้ตั้งค่าฐานข้อมูล');
   const book=SpreadsheetApp.openById(sheetId), sheetMap=new Map(book.getSheets().map(s=>[s.getSheetId(),s]));
-  const [y,m]=month.split('-').map(Number), start=Date.UTC(y,m-1,1)-7*3600000,end=Date.UTC(y,m,1)-7*3600000;
+  const [y,m]=month.split('-').map(Number);
+  let start=Date.UTC(y,m-1,1)-7*3600000,end=Date.UTC(y,m,1)-7*3600000;
+  if(day){
+    if(typeof day!=='string'||!/^\d{4}-\d\d-\d\d$/.test(day)||day.slice(0,7)!==month)throw Error('วันที่เลือกไม่ถูกต้อง');
+    const d=timestamp_(day);if(!d)throw Error('วันที่เลือกไม่ถูกต้อง'); start=d.getTime();end=start+86400000;
+  }
   const out=[],warnings=[], allowedPhotos={};
   for(const src of SOURCES){
     try{

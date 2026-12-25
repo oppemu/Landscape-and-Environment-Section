@@ -1,5 +1,5 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>กิจกรรมรายเดือน</title><style><?!= include_('Styles'); ?></style></head><body>
-<main><header><h1>กิจกรรมรายเดือน</h1><input id="month" aria-label="เลือกเดือน" type="month"></header>
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>กิจกรรมวันนี้</title><style><?!= include_('Styles'); ?></style></head><body>
+<main><header><h1>กิจกรรมวันนี้</h1><div class="date-tools"><input id="day" aria-label="เลือกวันที่" type="date"><input id="month" aria-label="เลือกเดือน" type="month" hidden><label><input id="monthMode" type="checkbox"> ทั้งเดือน</label></div></header>
 <p id="demo" class="hint" hidden>ข้อมูลตัวอย่าง</p><p id="status" class="hint" role="status"></p><button id="retry" type="button" hidden>ลองใหม่</button>
-<section id="feed" aria-label="รายการกิจกรรม"></section><button id="more" type="button" hidden>ดูรายการเพิ่ม</button>
+<section id="feed" aria-label="รายการกิจกรรม"></section><section id="plain" aria-label="รายงานไม่มีรูป" hidden><h2>รายงานไม่มีรูป</h2><div id="plainFeed"></div></section><button id="more" type="button" hidden>ดูรายการเพิ่ม</button>
 </main><script><?!= include_('Config'); ?></script><script><?!= include_('Client'); ?></script></body></html>
