@@ -223,7 +223,7 @@ function pumpImages(){
   const finish=data=>{
    for(const [key,item] of batch){
     const imgData=data?.[key];
-    if(imgData)cachePhoto(key,imgData);else if(item.warm)warmFailures.add(key);
+    if(imgData)cachePhoto(key,imgData);else if(item.warm)warmFailures.set(key,Date.now()+120000);
     for(const img of item.targets)if(img.isConnected)img.src=imgData||item.photo.src;
     requests.delete(key);
    }
@@ -251,7 +251,16 @@ const HIST_TTL=480000, CURRENT_TTL=120000;
 const shiftDate=(day,n)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 const selected=()=>{const day=$('monthMode').checked?'':$('day').value||key();return [day?day.slice(0,7):$('month').value||key().slice(0,7),day];};
 let paintEpoch=0,shown=null,preloadEpoch=0,warmTimer=0;
-function cachePhoto(k,data){if(!k||!data)return;photoCache.delete(k);photoCache.set(k,data);while(photoCache.size>90)photoCache.delete(photoCache.keys().next().value);}
+function cachePhoto(k,data){
+ if(!k||!data)return;
+ const old=photoCache.get(k);if(old)photoCacheChars-=old.length;
+ photoCache.delete(k);photoCache.set(k,data);photoCacheChars+=data.length;
+ while(photoCacheChars>40*1024*1024||photoCache.size>900){
+  let evict;for(const candidate of photoCache.keys())if(!protectedCovers.has(candidate)&&candidate!==k){evict=candidate;break;}
+  if(!evict)evict=photoCache.keys().next().value;
+  photoCacheChars-=photoCache.get(evict).length;photoCache.delete(evict);
+ }
+}
 function monthlyData(month,force=false){
  const entry=months.get(month), fresh=month===key().slice(0,7)?CURRENT_TTL:HIST_TTL;
  if(!force&&entry&&Date.now()-entry.at<fresh)return Promise.resolve(entry);
@@ -280,7 +289,7 @@ function stepPeriod(delta){
  else{d.setUTCMonth(d.getUTCMonth()+delta);const next=d.toISOString().slice(0,7);$('month').value=next>key().slice(0,7)?key().slice(0,7):next;}
  refresh();
 }
-const warmFailures=new Set();
+const warmFailures=new Map(); let protectedCovers=new Set(),photoCacheChars=0;
 let warmTargets={back:[],next:[]};
 function markWarmState(){
  for(const [btn,keys] of [['prevDay',warmTargets.back],['nextDay',warmTargets.next]]){
@@ -291,20 +300,24 @@ function markWarmState(){
 }
 function scheduleWarm(month,day){
  clearTimeout(warmTimer);const epoch=++preloadEpoch;
- if(!live||document.hidden||!day){warmTargets={back:[],next:[]};markWarmState();return;}
+ if(!live||document.hidden){warmTargets={back:[],next:[]};markWarmState();return;}
  const entry=months.get(month);if(!entry)return;
- const forDay=d=>d.startsWith(month)&&d<=key()?(entry.byDay.get(d)||[]).flatMap(r=>r.photos.slice(0,1)).filter(p=>p.previewKey).slice(0,25):[];
- const prior=forDay(shiftDate(day,-1)), next=forDay(shiftDate(day,1));
- warmTargets={back:prior.slice(0,5).map(p=>p.previewKey),next:next.slice(0,5).map(p=>p.previewKey)};markWarmState();
+ const anchor=day||[...entry.byDay.keys()].sort().at(-1)||month+'-01';
+ const dateNum=d=>Number(d.slice(-2));
+ const dates=[...entry.byDay.keys()].filter(d=>d.startsWith(month)&&d<=key()).sort((a,b)=>Math.abs(dateNum(a)-dateNum(anchor))-Math.abs(dateNum(b)-dateNum(anchor))||b.localeCompare(a));
+ const covers=new Map(dates.map(d=>[d,(entry.byDay.get(d)||[]).flatMap(r=>r.photos.slice(0,1)).filter(p=>p.previewKey)]));
+ const forDay=d=>covers.get(d)||[];
+ warmTargets={back:day?forDay(shiftDate(day,-1)).slice(0,5).map(p=>p.previewKey):[],next:day?forDay(shiftDate(day,1)).slice(0,5).map(p=>p.previewKey):[]};
+ protectedCovers=new Set(dates.flatMap(d=>forDay(d).slice(0,5).map(p=>p.previewKey)));markWarmState();
  warmTimer=setTimeout(()=>{
    if(epoch!==preloadEpoch||document.hidden)return;
-   const priority=[...prior.slice(0,5),...next.slice(0,5),...prior.slice(5),...next.slice(5)];
-   const close=[shiftDate(day,-2),shiftDate(day,2)].flatMap(d=>forDay(d).slice(0,5));
-   const wanted=new Map([...priority,...close].map(p=>[p.previewKey,p]));
-   for(const [k,item] of requests)if(!wanted.has(k)&&!item.pending&&item.warm)item.warm=false;
-   for(const [k,photo] of wanted)if(!photoCache.has(k)&&!warmFailures.has(k))lookupPhoto(photo,null,true);
+   const visibleDays=dates.filter(d=>d!==day);
+   const priority=[...dates.flatMap(d=>forDay(d).slice(0,5)),...visibleDays.flatMap(d=>forDay(d).slice(5,25)),...dates.flatMap(d=>forDay(d).slice(d===day?5:25))];
+   const wanted=new Map(priority.map(p=>[p.previewKey,p]));
+   for(const [k,item] of requests)if(!item.pending&&item.warm){item.warm=false;if(![...item.targets].some(e=>e.isConnected))requests.delete(k);}
+   for(const [k,photo] of wanted)if(!photoCache.has(k)&&(warmFailures.get(k)||0)<Date.now())lookupPhoto(photo,null,true);
    pumpImages();
- },120);
+ },65);
 }
 function showPeriod(entry,month,day){
  const period=day||month, next=day?(entry.byDay.get(day)||[]):entry.rows;
@@ -320,7 +333,7 @@ async function refresh(options){
  syncNav();const id=++paintEpoch;const [month,day]=selected(),period=day||month,force=options===true;
  const cached=months.get(month);$('retry').hidden=true;
  if(cached){showPeriod(cached,month,day);if(!force)return;}
- else{clearTimeout(warmTimer);preloadEpoch++;rows=[];shown=null;render();$('status').textContent='กำลังเตรียมข้อมูลของเดือนนี้…';}
+ else{clearTimeout(warmTimer);preloadEpoch++;for(const [k,item] of requests)if(!item.pending&&item.warm){item.warm=false;if(![...item.targets].some(e=>e.isConnected))requests.delete(k);}rows=[];shown=null;render();$('status').textContent='กำลังเตรียมข้อมูลของเดือนนี้…';}
  try{
   const data=await monthlyData(month,force);
   if(id!==paintEpoch||(selected()[1]||selected()[0])!==period)return;
