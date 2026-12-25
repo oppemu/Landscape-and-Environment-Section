@@ -12,19 +12,48 @@ function caption(row){
  const specific=row.details.find(([label])=>/^(ผลการทำความสะอาด|รายละเอียดงาน(?: 1)?|ประเภทพืชสด|ชนิดปุ๋ย|ชนิดขยะ)$/.test(label))?.[1]?.trim();
  return specific&&specific!==row.type?row.type+' · '+specific.slice(0,72):row.type;
 }
+const titleLabels={
+ 'เก็บเศษอาหาร':['ผู้บันทึก','สถานที่'],
+ 'รับพืชสด':['ผู้บันทึก','หน่วยงาน'],
+ 'ผลิตฮิวมัส':['ผู้ตรวจ'],
+ 'ขยะทั่วไป':['ผู้รายงาน'],
+ 'จำหน่ายปุ๋ย':['ผู้บันทึก'],
+ 'ขยะอันตรายแยก':['หน่วยงาน / อาคาร'],
+ 'ขยะกำพร้า':['ส่วนงาน'],
+ 'รายงานประจำวันภูมิทัศน์':['ผู้ปฏิบัติงาน','สถานที่'],
+ 'ทำความสะอาดจุดพักขยะ':['จุดพักขยะ','ผู้ปฏิบัติงาน'],
+ 'ตรวจจุดพักขยะ':['จุดพักขยะ','ผู้ตรวจ'],
+ 'คัดแยกขยะกิจกรรมพิเศษ':['ชื่องาน','จุดคัดแยก'],
+ 'หลักฐานคำขอคลัง':['คำสั่ง'],
+ 'ธนาคารขยะรายเดือน':['ประเภทขยะ']
+};
 function showDetail(row,photo,trigger){
- const box=$('detailContent');box.replaceChildren();openedFrom=trigger;
+ const box=$('detailContent');box.replaceChildren();openedFrom=trigger;dialog.scrollTop=0;
  $('detailTitle').textContent=row.type;
+ $('detailDate').textContent=fmt(row.at,{dateStyle:'long',timeStyle:'short'})+' น.';
+ const content=add('div',box,'','detail-inner');
  if(photo){
-  const pic=add('img',box,'','detail-photo');pic.alt=photo.label;pic.referrerPolicy='no-referrer';
-  pic.addEventListener('error',()=>{pic.remove();add('p',box,'แสดงตัวอย่างรูปไม่ได้','hint');},{once:true});
+  const media=add('figure',content,'','detail-media'),pic=add('img',media,'','detail-photo');pic.alt=photo.label;pic.referrerPolicy='no-referrer';
+  pic.addEventListener('error',()=>{pic.remove();add('p',media,'แสดงตัวอย่างรูปไม่ได้','photo-error');},{once:true});
   if(live&&photo.previewKey)queueImage(photo,pic);else pic.src=photo.src;
-  const link=add('a',box,'เปิดรูปต้นฉบับ','original');link.href=photo.href;link.target='_blank';link.rel='noopener noreferrer';
  }
- add('p',box,fmt(row.at,{dateStyle:'long',timeStyle:'short'}),'hint detail-date');
- if(row.title&&row.title!==row.type)add('h3',box,row.title);
- if(row.details.length){const list=add('dl',box);for(const [label,value] of row.details){const line=add('div',list);add('dt',line,label);add('dd',line,value);}}
- if(!dialog.open)dialog.showModal();$('closeDetail').focus();
+ const values=(row.title&&row.title!==row.type)?row.title.split(' · '):[],labels=titleLabels[row.type]||[];
+ const meta=values.map((v,i)=>[labels.length===values.length?labels[i]:'ข้อมูลรายงาน',v]);
+ if(meta.length||row.details.length){
+  const panel=add('section',content,'','detail-panel');add('h3',panel,'รายละเอียดงาน');
+  const list=add('dl',panel);
+  for(const [label,value] of [...meta,...row.details]){
+   const line=add('div',list);add('dt',line,label);
+   const description=add('dd',line), parts=(/สถานที่/.test(label)?String(value).split(/\s+\|\s+|\n+/):[value]);
+   if(parts.length>1){const places=add('ol',description);for(const v of parts)add('li',places,v.replace(/^\d+\.\s*/,''));}
+   else description.textContent=value;
+  }
+ }
+ if(photo){
+  const footer=add('footer',content,'','detail-footer'),link=add('a',footer,'เปิดรูปต้นฉบับ ↗','original');
+  link.href=photo.href;link.target='_blank';link.rel='noopener noreferrer';
+ }
+ if(!dialog.open)dialog.showModal();dialog.scrollTop=0;$('closeDetail').focus({preventScroll:true});
 }
 $('closeDetail').onclick=()=>dialog.close();
 dialog.addEventListener('click',e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();}});
