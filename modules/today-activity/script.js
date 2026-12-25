@@ -5,8 +5,10 @@ let rows=[], loading=false, lastMonth='', limit=24, waiting=false;
 const add=(tag,parent,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e};
 const fmt=(date,options)=>new Intl.DateTimeFormat('th-TH',{timeZone:tz,...options}).format(new Date(date));
 const key=(date=new Date())=>new Intl.DateTimeFormat('sv-SE',{timeZone:tz,dateStyle:'short'}).format(date);
+const wide=window.matchMedia('(min-width: 1080px)');
 function render(){
- const view=rows.filter(row=>row.photos.length);
+ const photoRows=rows.filter(row=>row.photos.length);
+ const view=wide.matches?photoRows.flatMap(row=>row.photos.map(photo=>({...row,photos:[photo],photoSequence:row.photos.length>1}))):photoRows;
  $('feed').replaceChildren();
  $('more').hidden=view.length<=limit;
  for(const row of view.slice(0,limit)){
@@ -15,7 +17,7 @@ function render(){
    for(const photo of row.photos){
     const a=add('a',gal);a.href=photo.href;a.target='_blank';a.rel='noopener noreferrer';
     const img=add('img',a);img.alt=photo.label;img.loading='lazy';img.referrerPolicy='no-referrer';
-    const cap=add('span',a,photo.label,row.photos.length===1?'single-caption':'');
+    const cap=add('span',a,photo.label,row.photos.length===1?(row.photoSequence?'single-caption photo-sequence':'single-caption'):'');
     const fallback=()=>{img.remove();cap.classList.add('unavailable');cap.textContent=photo.label+' · เปิดรูปต้นฉบับ';};
     img.addEventListener('error',fallback,{once:true});
     if(live&&photo.previewKey&&'IntersectionObserver' in window){
@@ -53,7 +55,8 @@ function demo(month){
  return {month,loadedAt:new Date(now).toISOString(),warnings:[],rows:[
   {type:'ตรวจจุดพักขยะ',title:'จุดพักขยะตัวอย่าง A · ผู้ตรวจตัวอย่าง',at:new Date(now-120000).toISOString(),details:[['ความสะอาด','สะอาด'],['กลิ่นเหม็น','ไม่มี'],['น้ำขัง','ไม่มี']],photos:[photo('รูปผลตรวจ (ตัวอย่าง)')]},
   {type:'ทำความสะอาดจุดพักขยะ',title:'จุดพักขยะตัวอย่าง A',at:new Date(now-180000).toISOString(),details:[['ผลการทำความสะอาด','ล้างทำความสะอาดแล้ว']],photos:[photo('ก่อนทำ'),photo('หลังทำ')]},
-  {type:'เก็บเศษอาหาร',title:'พื้นที่ตัวอย่าง B',at:new Date(now-240000).toISOString(),details:[['จำนวนถัง','2'],['น้ำหนัก','18 กก.']],photos:[]}
+  {type:'เก็บเศษอาหาร',title:'พื้นที่ตัวอย่าง B',at:new Date(now-240000).toISOString(),details:[['จำนวนถัง','2'],['น้ำหนัก','18 กก.']],photos:[photo('ภาพการเก็บ (ตัวอย่าง)')]},
+  {type:'รายงานประจำวันภูมิทัศน์',title:'ทางเดินตัวอย่าง C',at:new Date(now-300000).toISOString(),details:[['งานที่ทำ','เก็บกวาดทางเดิน']],photos:[photo('ภาพการปฏิบัติงาน (ตัวอย่าง)')]}
  ].map(r=>({...r,at:new Intl.DateTimeFormat('sv-SE',{timeZone:tz,dateStyle:'short'}).format(new Date(r.at))===key()?r.at:new Date(now).toISOString()}))};
 }
 function fetchFeed(month){
@@ -80,6 +83,7 @@ async function refresh(){
 $('demo').hidden=live;$('month').value=key().slice(0,7);
 $('month').addEventListener('change',refresh);$('retry').addEventListener('click',refresh);
 $('more').addEventListener('click',()=>{limit+=24;render();});
+wide.addEventListener('change',render);
 if(live){setInterval(()=>{if(!document.hidden&&$('month').value===key().slice(0,7))refresh();},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});}
 refresh();
 })();
