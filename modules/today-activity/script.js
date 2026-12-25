@@ -5,36 +5,48 @@ let rows=[], loading=false, lastMonth='', limit=25, waiting=false;
 const add=(tag,parent,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e};
 const fmt=(date,options)=>new Intl.DateTimeFormat('th-TH',{timeZone:tz,...options}).format(new Date(date));
 const key=(date=new Date())=>new Intl.DateTimeFormat('sv-SE',{timeZone:tz,dateStyle:'short'}).format(date);
-const wide=window.matchMedia('(min-width: 1080px)');
+const dialog=$('detailDialog');
+let openedFrom=null;
+function caption(row){
+ const specific=row.details.find(([label])=>/^(ผลการทำความสะอาด|รายละเอียดงาน(?: 1)?|ประเภทพืชสด|ชนิดปุ๋ย|ชนิดขยะ)$/.test(label))?.[1]?.trim();
+ return specific&&specific!==row.type?row.type+' · '+specific.slice(0,72):row.type;
+}
+function showDetail(row,photo,trigger){
+ const box=$('detailContent');box.replaceChildren();openedFrom=trigger;
+ $('detailTitle').textContent=row.type;
+ if(photo){
+  const pic=add('img',box,'','detail-photo');pic.alt=photo.label;pic.referrerPolicy='no-referrer';
+  pic.addEventListener('error',()=>{pic.remove();add('p',box,'แสดงตัวอย่างรูปไม่ได้','hint');},{once:true});
+  if(live&&photo.previewKey)queueImage(photo,pic);else pic.src=photo.src;
+  const link=add('a',box,'เปิดรูปต้นฉบับ','original');link.href=photo.href;link.target='_blank';link.rel='noopener noreferrer';
+ }
+ add('p',box,fmt(row.at,{dateStyle:'long',timeStyle:'short'}),'hint detail-date');
+ if(row.title&&row.title!==row.type)add('h3',box,row.title);
+ if(row.details.length){const list=add('dl',box);for(const [label,value] of row.details){const line=add('div',list);add('dt',line,label);add('dd',line,value);}}
+ if(!dialog.open)dialog.showModal();$('closeDetail').focus();
+}
+$('closeDetail').onclick=()=>dialog.close();
+dialog.addEventListener('click',e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();}});
+dialog.addEventListener('close',()=>{const previous=openedFrom;openedFrom=null;if(previous?.isConnected)previous.focus();$('detailContent').replaceChildren();});
 function render(){
- const photoRows=rows.filter(r=>r.photos.length), textRows=rows.filter(r=>!r.photos.length);
- const tiles=photoRows.flatMap(row=>row.photos.map(photo=>({...row,photos:[photo],photoSequence:row.photos.length>1})));
+ const tiles=rows.flatMap(row=>row.photos.map(photo=>({row,photo}))),textRows=rows.filter(r=>!r.photos.length);
  $('feed').replaceChildren();$('plainFeed').replaceChildren();
- const view=wide.matches?tiles:rows;
- $('plain').hidden=!wide.matches||!textRows.length;
- $('more').hidden=Math.max(view.length,wide.matches?textRows.length:0)<=limit;
- for(const [row,target] of [...view.slice(0,limit).map(row=>[row,$('feed')]),...(wide.matches?textRows.slice(0,limit).map(row=>[row,$('plainFeed')]):[])]){
-  const card=add('article',target);
-  if(row.photos.length){const gal=add('div',card,'',row.photos.length>1?'gallery multi':'gallery');
-   for(const photo of row.photos){
-    const a=add('a',gal);a.href=photo.href;a.target='_blank';a.rel='noopener noreferrer';
-    const img=add('img',a);img.alt=photo.label;img.loading='lazy';img.referrerPolicy='no-referrer';
-    const cap=add('span',a,photo.label,row.photos.length===1?(row.photoSequence?'single-caption photo-sequence':'single-caption'):'');
-    const fallback=()=>{img.remove();cap.classList.add('unavailable');cap.textContent=photo.label+' · แสดงตัวอย่างไม่ได้ แตะเปิดใน Drive';};
-    img.addEventListener('error',fallback,{once:true});
-    if(live&&photo.previewKey&&'IntersectionObserver' in window){
-      const observer=new IntersectionObserver(entries=>{
-        if(!entries.some(e=>e.isIntersecting))return;
-        observer.disconnect(); queueImage(photo, img, fallback);
-      },{rootMargin:'180px'});
-      observer.observe(img);
-    }else img.src=photo.src;
-   }
-  }
-  const body=add('div',card,'','body'),meta=add('div',body,'','meta');
-  add('span',meta,row.type);add('time',meta,fmt(row.at,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})).dateTime=row.at;
-  if(row.title&&row.title!==row.type)add('h2',body,row.title);
-  if(row.details.length){const list=add('dl',body);for(const [label,value] of row.details){const line=add('div',list);add('dt',line,label);add('dd',line,value);}}
+ $('plain').hidden=!textRows.length;$('plainCount').textContent='('+textRows.length+')';
+ $('more').hidden=Math.max(tiles.length,textRows.length)<=limit;
+ for(const {row,photo} of tiles.slice(0,limit)){
+  const card=add('article',$('feed')), button=add('button',card,'','photo-tile');
+  button.type='button';button.setAttribute('aria-label','ดูรายละเอียด: '+row.type+' · '+photo.label);
+  const pic=add('img',button);pic.loading='lazy';pic.alt=photo.label;pic.referrerPolicy='no-referrer';
+  const failure=()=>{pic.remove();const msg=add('span',button,'แสดงรูปไม่ได้','photo-placeholder');button.prepend(msg);};
+  pic.addEventListener('error',failure,{once:true});
+  add('span',button,caption(row),'tile-caption');
+  button.onclick=()=>showDetail(row,photo,button);
+  if(live&&photo.previewKey&&'IntersectionObserver' in window){
+    const observer=new IntersectionObserver(entries=>{if(!entries.some(e=>e.isIntersecting))return;observer.disconnect();queueImage(photo,pic);},{rootMargin:'180px'});observer.observe(pic);
+  }else pic.src=photo.src;
+ }
+ for(const row of textRows.slice(0,limit)){
+  const item=add('button',$('plainFeed'),caption(row),'report-tile');item.type='button';item.onclick=()=>showDetail(row,null,item);
  }
 }
 const photoQueue=[], photoCache=new Map();let photoActive=0;
@@ -105,7 +117,6 @@ $('day').addEventListener('change',refresh);$('month').addEventListener('change'
 $('monthMode').addEventListener('change',()=>{const on=$('monthMode').checked;$('day').hidden=on;$('month').hidden=!on;if(on&&$('day').value)$('month').value=$('day').value.slice(0,7);refresh();});$('retry').addEventListener('click',refresh);
 $('more').addEventListener('click',()=>{limit+=25;render();});
 $('prevDay').onclick=()=>stepPeriod(-1);$('nextDay').onclick=()=>stepPeriod(1);$('backToday').onclick=()=>{$('monthMode').checked=false;$('month').hidden=true;$('day').hidden=false;$('day').value=key();$('month').value=key().slice(0,7);refresh();};
-wide.addEventListener('change',render);
 if(live){setInterval(()=>{if(!document.hidden&&selected()[0]===key().slice(0,7))refresh();},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});}
 refresh();
 })();
