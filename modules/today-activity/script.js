@@ -6,6 +6,7 @@ const add=(tag,parent,text,cls)=>{const e=document.createElement(tag);if(text)e.
 const fmt=(date,options)=>new Intl.DateTimeFormat('th-TH',{timeZone:tz,...options}).format(new Date(date));
 const key=(date=new Date())=>new Intl.DateTimeFormat('sv-SE',{timeZone:tz,dateStyle:'short'}).format(date);
 const dialog=$('detailDialog');
+let priorityPhoto=true;
 let openedFrom=null;
 function caption(row){
  const specific=row.details.find(([label])=>/^(ผลการทำความสะอาด|รายละเอียดงาน(?: 1)?|ประเภทพืชสด|ชนิดปุ๋ย|ชนิดขยะ)$/.test(label))?.[1]?.trim();
@@ -33,6 +34,7 @@ const liveSlides='IntersectionObserver' in window?new IntersectionObserver(es=>e
 setInterval(()=>{if(document.hidden||dialog.open||reduced.matches)return;for(const el of carousels)if(!el.matches(':hover, :focus-within')&&Date.now()>(el.waitUntil||0))el.advance?.(1,false);},4500);
 function render(){
  const photoRows=rows.filter(row=>row.photos.length),textRows=rows.filter(row=>!row.photos.length);
+ priorityPhoto=true;
  liveSlides?.disconnect();carousels.clear();$('feed').replaceChildren();$('plainFeed').replaceChildren();
  $('plain').hidden=!textRows.length;$('plainCount').textContent='('+textRows.length+')';
  $('more').hidden=Math.max(photoRows.length,textRows.length)<=limit;
@@ -85,10 +87,10 @@ function pumpImages(){
   for(const [key,item] of requests){
    if(item.pending)continue;
    if(![...item.targets].some(e=>e.isConnected)){requests.delete(key);continue;}
-   item.pending=true;batch.push([key,item]);if(batch.length===5)break;
+   item.pending=true;batch.push([key,item]);if(batch.length===(priorityPhoto?1:5))break;
   }
   if(!batch.length)return;
-  photoBatches++;
+  priorityPhoto=false;photoBatches++;
   const finish=data=>{
    for(const [key,item] of batch){
     const imgData=data?.[key];
