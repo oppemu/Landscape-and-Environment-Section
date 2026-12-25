@@ -121,48 +121,90 @@ function demo(month,day){
   {type:'คัดแยกขยะกิจกรรมพิเศษ',title:'งานตัวอย่าง D',at:new Date(now-360000).toISOString(),details:[['งานที่ทำ','บันทึกผลคัดแยก']],photos:[]}
  ].map(r=>({...r,at:new Intl.DateTimeFormat('sv-SE',{timeZone:tz,dateStyle:'short'}).format(new Date(r.at))===chosen?r.at:new Date(now).toISOString()}))};
 }
-const recent=new Map();
-function fetchFeed(month,day,wantCover){
- if(!live)return Promise.resolve(demo(month,day));
- return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).readMonth(month,day,wantCover));
-}
+// Read the selected month once, then switch dates from a local index.
+const months=new Map(),monthlyJobs=new Map();
+const HIST_TTL=480000, CURRENT_TTL=120000;
+const shiftDate=(day,n)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 const selected=()=>{const day=$('monthMode').checked?'':$('day').value||key();return [day?day.slice(0,7):$('month').value||key().slice(0,7),day];};
+let paintEpoch=0,shown=null,preloadEpoch=0,warmTimer=0,warmBusy=false;
+function cachePhoto(k,data){if(!k||!data)return;photoCache.delete(k);photoCache.set(k,data);while(photoCache.size>65)photoCache.delete(photoCache.keys().next().value);}
+function monthlyData(month,force=false){
+ const entry=months.get(month), fresh=month===key().slice(0,7)?CURRENT_TTL:HIST_TTL;
+ if(!force&&entry&&Date.now()-entry.at<fresh)return Promise.resolve(entry);
+ if(monthlyJobs.has(month))return monthlyJobs.get(month);
+ const request=live?new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).readMonth(month,'',!entry)):Promise.resolve(demo(month,''));
+ const job=request.then(result=>{
+  if(result.month!==month||!Array.isArray(result.rows))throw Error('Month changed');
+  const byDay=new Map();
+  for(const row of result.rows){
+   const d=key(new Date(row.at));if(!byDay.has(d))byDay.set(d,[]);byDay.get(d).push(row);
+  }
+  if(result.cover)cachePhoto(result.cover.key,result.cover.data);
+  const data={at:Date.now(),rows:result.rows,byDay,warnings:result.warnings||[]};
+  months.delete(month);months.set(month,data);while(months.size>3)months.delete(months.keys().next().value);
+  return data;
+ }).finally(()=>monthlyJobs.delete(month));
+ monthlyJobs.set(month,job);return job;
+}
 function syncNav(){
  const [month,day]=selected(), today=key();$('day').max=today;$('month').max=today.slice(0,7);
  $('nextDay').disabled=day?day>=today:month>=today.slice(0,7);
 }
 function stepPeriod(delta){
- const [month,day]=selected();const d=new Date((day||month+'-01')+'T12:00:00Z');
- if(day){d.setUTCDate(d.getUTCDate()+delta);const next=d.toISOString().slice(0,10);$('day').value=next>key()?key():next;}
+ const [month,day]=selected(), d=new Date((day||month+'-01')+'T12:00:00Z');
+ if(day){const next=shiftDate(day,delta);$('day').value=next>key()?key():next;}
  else{d.setUTCMonth(d.getUTCMonth()+delta);const next=d.toISOString().slice(0,7);$('month').value=next>key().slice(0,7)?key().slice(0,7):next;}
  refresh();
 }
-async function refresh(){
- syncNav();
- if(loading){waiting=true;return;}loading=true;$('retry').hidden=true;
- const [month,day]=selected(), period=day||month;
- const cached=recent.get(period);if(lastMonth!==period){rows=cached?.rows||[];limit=25;render();}
- if(!rows.length)$('status').textContent='กำลังโหลดกิจกรรม…';
+function scheduleWarm(month,day){
+ clearTimeout(warmTimer);const epoch=++preloadEpoch;
+ if(!live||document.hidden||!day)return;
+ const run=()=>warmMonth(month,day,epoch);
+ warmTimer=setTimeout(run,750);
+}
+function warmMonth(month,day,epoch){
+ if(epoch!==preloadEpoch||document.hidden)return;
+ if(warmBusy||photoBatches||requests.size){warmTimer=setTimeout(()=>warmMonth(month,day,epoch),550);return;}
+ const entry=months.get(month);if(!entry)return;
+ const closest=[shiftDate(day,-1),shiftDate(day,1),shiftDate(day,-2),shiftDate(day,2)].filter(d=>d.startsWith(month)&&d<=key());
+ const nearby=closest.flatMap(d=>(entry.byDay.get(d)||[]).filter(r=>r.photos.length).slice(0,5).map(r=>r.photos[0].previewKey));
+ const other=[...entry.byDay].sort(([a],[b])=>Math.abs(Date.parse(a)-Date.parse(day))-Math.abs(Date.parse(b)-Date.parse(day))).map(([,rs])=>rs.find(r=>r.photos.length)?.photos[0]?.previewKey);
+ const keys=[...new Set([...nearby,...other].filter(k=>k&&!photoCache.has(k)&&!warmFailures.has(k)))].slice(0,5);
+ if(!keys.length)return;
+ warmBusy=true;const done=data=>{
+  for(const k of keys){if(data?.[k])cachePhoto(k,data[k]);else warmFailures.add(k);}
+  warmBusy=false;
+  if(epoch===preloadEpoch)warmTimer=setTimeout(()=>warmMonth(month,day,epoch),400);
+ };
+ google.script.run.withSuccessHandler(done).withFailureHandler(()=>done(null)).readPhotos(keys);
+}
+const warmFailures=new Set();
+function showPeriod(entry,month,day){
+ const period=day||month, next=day?(entry.byDay.get(day)||[]):entry.rows;
+ if(lastMonth!==period){limit=25;lastMonth=period;}
+ const changed=shown!==next, notices=[];
+ if(!next.length)notices.push('ยังไม่มีรายงานใน'+(day?'วันที่เลือก':'เดือนที่เลือก'));
+ if(entry.warnings.length)notices.push('บางชีทยังอ่านไม่ได้: '+entry.warnings.join(' · '));
+ $('status').textContent=notices.join(' · ');
+ if(changed){rows=next;shown=next;render();}
+ scheduleWarm(month,day);
+}
+async function refresh(options){
+ syncNav();const id=++paintEpoch;const [month,day]=selected(),period=day||month,force=options===true;
+ const cached=months.get(month);$('retry').hidden=true;
+ if(cached){showPeriod(cached,month,day);if(!force)return;}
+ else{clearTimeout(warmTimer);preloadEpoch++;rows=[];shown=null;render();$('status').textContent='กำลังเตรียมข้อมูลของเดือนนี้…';}
  try{
-  const result=await fetchFeed(month,day,period!==lastMonth&&!cached);
-  if((selected()[1]||selected()[0])!==period)return;
-  if(result.month!==month)throw Error('Month changed');
-  const changed=lastMonth!==period||JSON.stringify(rows)!==JSON.stringify(result.rows);
-  lastMonth=period;rows=result.rows;
-  if(result.cover?.key&&result.cover?.data)photoCache.set(result.cover.key,result.cover.data);
-  recent.delete(period);recent.set(period,{rows});while(recent.size>4)recent.delete(recent.keys().next().value);
-  const notices=[];
-  if(!rows.length)notices.push('ยังไม่มีรายงานใน'+(day?'วันที่เลือก':'เดือนที่เลือก'));
-  if(result.warnings.length)notices.push('บางชีทยังอ่านไม่ได้: '+result.warnings.join(' · '));
-  $('status').textContent=notices.join(' · ');if(changed)render();
- }catch(e){$('status').textContent=/permission|insufficient|สิทธิ์|authorization|scope/i.test(String(e?.message||e))?'เปิดข้อมูลไม่ได้ด้วยสิทธิ์บัญชีนี้':'โหลดรายงานไม่สำเร็จ ลองใหม่อีกครั้ง';$('retry').hidden=false;}
- finally{loading=false;if(waiting){waiting=false;refresh();}}
+  const data=await monthlyData(month,force);
+  if(id!==paintEpoch||(selected()[1]||selected()[0])!==period)return;
+  showPeriod(data,month,day);
+ }catch(e){if(id!==paintEpoch)return;$('status').textContent=/permission|insufficient|สิทธิ์|authorization|scope/i.test(String(e?.message||e))?'เปิดข้อมูลไม่ได้ด้วยสิทธิ์บัญชีนี้':'โหลดรายงานไม่สำเร็จ ลองใหม่อีกครั้ง';$('retry').hidden=false;}
 }
 $('demo').hidden=live;$('day').value=key();$('month').value=key().slice(0,7);
 $('day').addEventListener('change',refresh);$('month').addEventListener('change',refresh);
-$('monthMode').addEventListener('change',()=>{const on=$('monthMode').checked;$('day').hidden=on;$('month').hidden=!on;if(on&&$('day').value)$('month').value=$('day').value.slice(0,7);refresh();});$('retry').addEventListener('click',refresh);
+$('monthMode').addEventListener('change',()=>{const on=$('monthMode').checked;$('day').hidden=on;$('month').hidden=!on;if(on&&$('day').value)$('month').value=$('day').value.slice(0,7);refresh();});$('retry').addEventListener('click',()=>refresh(true));
 $('more').addEventListener('click',()=>{limit+=25;render();});
 $('prevDay').onclick=()=>stepPeriod(-1);$('nextDay').onclick=()=>stepPeriod(1);$('backToday').onclick=()=>{$('monthMode').checked=false;$('month').hidden=true;$('day').hidden=false;$('day').value=key();$('month').value=key().slice(0,7);refresh();};
-if(live){setInterval(()=>{if(!document.hidden&&selected()[0]===key().slice(0,7))refresh();},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});}
+if(live){setInterval(()=>{const [m,d]=selected();if(!document.hidden&&m===key().slice(0,7)&&(!d||d===key()))refresh(true);},120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});}
 refresh();
 })();
