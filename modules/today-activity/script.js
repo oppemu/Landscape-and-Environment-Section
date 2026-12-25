@@ -256,9 +256,15 @@ function pumpImages(){
  }
 }
 function demo(month,day){
+ if(!day){
+  const today=key();
+  const rows=Array.from({length:7},(_,i)=>shiftDate(today,-i))
+   .filter(d=>d.slice(0,7)===month).flatMap(d=>demo(month,d).rows);
+  return {month,loadedAt:new Date().toISOString(),warnings:[],rows};
+ }
  const oldest=new Date(Date.now()-6*86400000);
- if((day&&(day>key()||day<key(oldest)))||(!day&&(month>key().slice(0,7)||month<key(oldest).slice(0,7))))return {month,loadedAt:new Date().toISOString(),warnings:[],rows:[]};
- const chosen=day||(month===key().slice(0,7)?key():month+'-25');
+ if(day>key()||day<key(oldest)||day.slice(0,7)!==month)return {month,loadedAt:new Date().toISOString(),warnings:[],rows:[]};
+ const chosen=day;
  const now=chosen===key()?Date.now():Date.parse(chosen+'T11:25:00+07:00'), photo=label=>({label,src:'demo-photo.svg',href:'demo-photo.svg'});
  return {month,loadedAt:new Date(now).toISOString(),warnings:[],rows:[
   {type:'ตรวจจุดพักขยะ',title:'จุดพักขยะตัวอย่าง A · ผู้ตรวจตัวอย่าง',at:new Date(now-120000).toISOString(),details:[['ความสะอาด','สะอาด'],['กลิ่นเหม็น','ไม่มี'],['น้ำขัง','ไม่มี']],photos:[photo('รูปผลตรวจ (ตัวอย่าง)')]},

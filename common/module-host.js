@@ -60,7 +60,7 @@
       if (mobileApp && id === 'overview') id = landing;
       let selected = modules.find((item) => item[0] === id);
       if (!selected && !['overview', 'forms', 'report', 'report-landscape', 'settings', 'pa-online', 'pa-work-report', bankRoute].includes(id)) id = landing;
-      if (selected && id !== 'food' && id !== 'waste-point-inspection' && !getName()) {
+      if (selected && id !== 'food' && id !== 'waste-point-inspection' && id !== 'today-activity' && !getName()) {
         id = landing;
         selected = null;
         openProfile();
@@ -83,6 +83,7 @@
       $('module-view').hidden = !selected;
       document.body.classList.toggle('module-active', !!selected);
       const isDashboard = !!selected && id === HubConfig.dashboardRoute;
+      const isActivity = id === 'today-activity';
       document.body.classList.toggle('dashboard-active', isDashboard);
       const moduleBack = $('module-view').querySelector('.back-button');
       moduleBack.href = isDashboard ? '#overview' : '#forms';
@@ -91,7 +92,8 @@
 
       for (const [navId, active] of [
         ['nav-home', id === 'overview'],
-        ['nav-forms', id === 'forms' || id === 'pa-work-report' || id === bankRoute || (!!selected && !isDashboard)],
+        ['nav-forms', id === 'forms' || id === 'pa-work-report' || id === bankRoute || (!!selected && !isDashboard && !isActivity)],
+        ['nav-today-activity', isActivity],
         ['nav-dashboard', isDashboard],
         ['nav-report', ['report','report-landscape'].includes(id)],
       ]) {
@@ -107,7 +109,7 @@
         $('module-title').textContent = selected[1];
         $('module-status').textContent = isDashboard
           ? 'แผนที่ต้นไม้ · ข้อมูลอ่านอย่างเดียว'
-          : 'ฐานข้อมูลใหม่ · เชื่อมผ่านบัญชี Google';
+          : isActivity ? 'ข้อมูลตัวอย่าง · ยังไม่เชื่อมข้อมูลจริง' : 'ฐานข้อมูลใหม่ · เชื่อมผ่านบัญชี Google';
         $('module-status').dataset.level = 'info';
         let frame = $('frame-' + id);
         if (!frame) {
@@ -123,8 +125,10 @@
           const moduleRepo = id === 'waste-point-inspection' ? 'waste-point-cleaning' : id;
           frame.src = selected[2].startsWith('https://oppemu.github.io/oppe-waste-'+moduleRepo+'/modules/'+id+'/') ? selected[2] : 'modules/' + selected[2];
           frame.addEventListener('load', () => {
-            root.HubPhotoWarmup?.attach(frame,id);
-            postProfile(frame);
+            if (!isActivity) {
+              root.HubPhotoWarmup?.attach(frame,id);
+              postProfile(frame);
+            }
             activate(frame);
           });
           $('frames').append(frame);
@@ -141,7 +145,7 @@
       });
     }
     for (const [id, title, path, symbol] of [...modules, ['pa-work-report', 'รายงานPA', null, 'check']]) {
-      if (id === HubConfig.dashboardRoute) continue;
+      if (id === HubConfig.dashboardRoute || id === 'today-activity') continue;
       const card = document.createElement('a');
       card.href = '#' + id;
       card.className = 'card card-' + symbol;
