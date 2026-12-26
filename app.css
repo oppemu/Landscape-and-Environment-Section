@@ -801,3 +801,27 @@ dialog label {
   #bank-import-view :is(#bank-direct-open,#bank-google-direct):active:not(:disabled) {transform:none}
   #bank-import-view :is(#bank-direct-open,#bank-google-direct):is(:hover,:focus-visible):not(:disabled)::after {animation:none;transform:none;opacity:.26}
 }
+
+/* Today Activity shares the main module title row; the gallery scrolls underneath. */
+#module-activity-controls[hidden]{display:none}
+.module-toolbar:has(#module-activity-controls:not([hidden])) .module-profile{display:none}
+#module-activity-controls{display:flex;align-items:center;gap:10px;flex:none}
+#module-activity-controls .date-tools,#module-activity-controls .period-nav{display:flex;align-items:center;gap:5px}
+#module-activity-controls label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:13px;cursor:pointer}
+#module-activity-controls :is(input[type=date],input[type=month],button){box-sizing:border-box;min-height:40px;margin:0;padding:5px 9px;border:1px solid #e2ddeb;border-radius:6px;background:#fff;color:#262234;font:inherit;font-size:13px;white-space:nowrap}
+#module-activity-controls input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--primary)}
+#module-activity-controls button{cursor:pointer}
+#module-activity-controls button:disabled{opacity:.42;cursor:default}
+#module-activity-controls .compact-control{display:none}
+@media(max-width:640px){
+ .module-toolbar:has(#module-activity-controls:not([hidden])){gap:4px;padding-inline:6px}
+ .module-toolbar:has(#module-activity-controls:not([hidden])) .back-button{width:27px;font-size:20px}
+ .module-toolbar:has(#module-activity-controls:not([hidden])) h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,3.6vw,17px)}
+ #module-activity-controls,#module-activity-controls .date-tools,#module-activity-controls .period-nav{gap:3px}
+ #module-activity-controls label{min-height:44px;min-width:24px;justify-content:center}
+ #module-activity-controls label span,#module-activity-controls button>span:not(.compact-control){display:none}
+ #module-activity-controls .compact-control{display:inline}
+ #module-activity-controls :is(input[type=date],input[type=month]){width:92px;min-height:44px;padding-inline:3px;font-size:11px}
+ #module-activity-controls button{width:27px;min-height:44px;padding:0;font-size:17px}
+ #module-activity-controls #backToday{width:31px;font-size:11px}
+}

@@ -84,7 +84,11 @@
       document.body.classList.toggle('module-active', !!selected);
       const isDashboard = !!selected && id === HubConfig.dashboardRoute;
       const isActivity = id === 'today-activity';
-      if (!isActivity) $('frame-today-activity')?.remove();
+      if (!isActivity) {
+        $('frame-today-activity')?.remove();
+        const activityControls = $('module-activity-controls');
+        if (activityControls) { activityControls.hidden = true; activityControls.replaceChildren(); }
+      }
       document.body.classList.toggle('dashboard-active', isDashboard);
       const moduleBack = $('module-view').querySelector('.back-button');
       moduleBack.href = isDashboard ? '#overview' : '#forms';

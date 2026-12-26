@@ -1,9 +1,21 @@
 (() => {
 'use strict';
-const $=id=>document.getElementById(id), {tz,live:liveMode}=window.TODAY_CONFIG;
+const movedControls=new Map();
+const $=id=>movedControls.get(id)||document.getElementById(id), {tz,live:liveMode}=window.TODAY_CONFIG;
 const embedded=new URLSearchParams(location.search).get('embed')==='1';
 const hub=(()=>{try{return embedded&&parent!==window&&parent.location.origin===location.origin?parent:null;}catch(_){return null;}})();
-if(hub)document.body.classList.add('activity-embedded');
+if(hub){
+ document.body.classList.add('activity-embedded');
+ const host=hub.document.getElementById('module-activity-controls');
+ const header=document.querySelector('.activity-header');
+ const dateTools=header?.querySelector('.date-tools'), dateNav=header?.querySelector('.period-nav');
+ if(host&&dateTools&&dateNav&&hub.location.hash==='#today-activity'){
+  for(const node of [...dateTools.querySelectorAll('[id]'),...dateNav.querySelectorAll('[id]')])movedControls.set(node.id,node);
+  host.replaceChildren(dateTools,dateNav);
+  host.hidden=false;
+  header.hidden=true;
+ }
+}
 const live=embedded||liveMode===true||!!window.google?.script?.run;
 const isHidden=()=>document.hidden||(!!hub&&hub.location.hash!=='#today-activity');
 function readActivity(method,...args){

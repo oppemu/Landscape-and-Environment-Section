@@ -46,3 +46,5 @@ html{scroll-padding-top:160px}
  .activity-header .period-nav{flex:none}
 }
 @media(min-width:1080px){.activity-header-inner{width:min(100%,1240px)}}
+
+.activity-header .compact-control{display:none}
