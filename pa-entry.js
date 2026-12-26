@@ -21,7 +21,7 @@
         return;
       }
       const tag = document.createElement("script");
-      tag.src = "pa-download-native.js?v=6086b20-native2";
+      tag.src = "pa-download-native.js?v=pa-evidence-captions1";
       tag.onerror = () => {
         tag.remove();
         downloadScript = null;
