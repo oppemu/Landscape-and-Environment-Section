@@ -84,6 +84,7 @@
       document.body.classList.toggle('module-active', !!selected);
       const isDashboard = !!selected && id === HubConfig.dashboardRoute;
       const isActivity = id === 'today-activity';
+      if (!isActivity) $('frame-today-activity')?.remove();
       document.body.classList.toggle('dashboard-active', isDashboard);
       const moduleBack = $('module-view').querySelector('.back-button');
       moduleBack.href = isDashboard ? '#overview' : '#forms';
@@ -109,7 +110,7 @@
         $('module-title').textContent = selected[1];
         $('module-status').textContent = isDashboard
           ? 'แผนที่ต้นไม้ · ข้อมูลอ่านอย่างเดียว'
-          : isActivity ? 'ข้อมูลตัวอย่าง · ยังไม่เชื่อมข้อมูลจริง' : 'ฐานข้อมูลใหม่ · เชื่อมผ่านบัญชี Google';
+          : isActivity ? 'รายงานกิจกรรม · อ่านอย่างเดียว' : 'ฐานข้อมูลใหม่ · เชื่อมผ่านบัญชี Google';
         $('module-status').dataset.level = 'info';
         let frame = $('frame-' + id);
         if (!frame) {
