@@ -802,26 +802,34 @@ dialog label {
   #bank-import-view :is(#bank-direct-open,#bank-google-direct):is(:hover,:focus-visible):not(:disabled)::after {animation:none;transform:none;opacity:.26}
 }
 
-/* Today Activity shares the main module title row; the gallery scrolls underneath. */
-#module-activity-controls[hidden]{display:none}
+/* Today Activity controls stay on the main title row. */
+#module-activity-controls[hidden],
+#module-activity-controls [hidden],
+#module-activity-controls .thai-date-display{display:none!important}
 .module-toolbar:has(#module-activity-controls:not([hidden])) .module-profile{display:none}
-#module-activity-controls{display:flex;align-items:center;gap:10px;flex:none}
-#module-activity-controls .date-tools,#module-activity-controls .period-nav{display:flex;align-items:center;gap:5px}
-#module-activity-controls label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:13px;cursor:pointer}
-#module-activity-controls :is(input[type=date],input[type=month],button){box-sizing:border-box;min-height:40px;margin:0;padding:5px 9px;border:1px solid #e2ddeb;border-radius:6px;background:#fff;color:#262234;font:inherit;font-size:13px;white-space:nowrap}
-#module-activity-controls input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--primary)}
-#module-activity-controls button{cursor:pointer}
-#module-activity-controls button:disabled{opacity:.42;cursor:default}
+#module-activity-controls,
+#module-activity-controls :is(.date-tools,.period-nav){display:flex;align-items:center;gap:6px}
+#module-activity-controls{gap:12px;flex:none}
+#module-activity-controls :is(input[type=date],input[type=month],button,label){
+ box-sizing:border-box;height:36px;margin:0;padding:0 10px;border:1px solid #dce5d6;border-radius:8px;
+ background:#fff;color:#26382e;font-size:14px!important;line-height:1.2;white-space:nowrap
+}
+#module-activity-controls :is(input[type=date],input[type=month]){width:142px}
+#module-activity-controls :is(button,label){display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer}
+#module-activity-controls input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--primary)}
+#module-activity-controls label:has(input:checked){background:#f0f6eb;border-color:#a4c579}
+#module-activity-controls button:disabled{opacity:.45;cursor:default}
 #module-activity-controls .compact-control{display:none}
 @media(max-width:640px){
- .module-toolbar:has(#module-activity-controls:not([hidden])){gap:4px;padding-inline:6px}
- .module-toolbar:has(#module-activity-controls:not([hidden])) .back-button{width:27px;font-size:20px}
+ .module-toolbar:has(#module-activity-controls:not([hidden])){gap:5px;padding-inline:7px}
+ .module-toolbar:has(#module-activity-controls:not([hidden])) .back-button{width:26px;font-size:18px!important}
  .module-toolbar:has(#module-activity-controls:not([hidden])) h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,3.6vw,17px)}
- #module-activity-controls,#module-activity-controls .date-tools,#module-activity-controls .period-nav{gap:3px}
- #module-activity-controls label{min-height:44px;min-width:24px;justify-content:center}
+ #module-activity-controls,#module-activity-controls :is(.date-tools,.period-nav){gap:3px}
  #module-activity-controls label span,#module-activity-controls button>span:not(.compact-control){display:none}
  #module-activity-controls .compact-control{display:inline}
- #module-activity-controls :is(input[type=date],input[type=month]){width:92px;min-height:44px;padding-inline:3px;font-size:11px}
- #module-activity-controls button{width:27px;min-height:44px;padding:0;font-size:17px}
- #module-activity-controls #backToday{width:31px;font-size:11px}
+ #module-activity-controls :is(input[type=date],input[type=month],button,label){height:44px;padding:0 3px}
+ #module-activity-controls :is(input[type=date],input[type=month]){width:99px;font-size:12px!important}
+ #module-activity-controls :is(button,label){width:30px}
+ #module-activity-controls button{font-size:17px!important}
+ #module-activity-controls #backToday{width:34px;font-size:12px!important}
 }
