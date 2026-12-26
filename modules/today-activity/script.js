@@ -80,6 +80,7 @@ function summarizeActivity(row){
  const num=(v,u)=>v?(/^[\d.,]+$/.test(v)?v+' '+u:v):'';
  let what=row.type, how=[];
  switch(row.type){
+  case 'รายงานจาก LINE': what=val('รายละเอียดงาน')||row.type;break;
   case 'เก็บเศษอาหาร': {
    const a=num(val('จำนวนถัง'),'ถัง'),b=num(val('น้ำหนัก (กิโลกรัม)','น้ำหนัก'),'กก.');
    if(a||b)how.push('เก็บได้ '+[a,b&&'น้ำหนักรวม '+b].filter(Boolean).join(' '));

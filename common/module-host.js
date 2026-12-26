@@ -60,7 +60,7 @@
       if (mobileApp && id === 'overview') id = landing;
       let selected = modules.find((item) => item[0] === id);
       if (!selected && !['overview', 'forms', 'report', 'report-landscape', 'settings', 'pa-online', 'pa-work-report', bankRoute].includes(id)) id = landing;
-      if (selected && id !== 'food' && id !== 'waste-point-inspection' && id !== 'today-activity' && !getName()) {
+      if (selected && id !== 'food' && id !== 'waste-point-inspection' && id !== 'today-activity' && id !== 'line-photo' && !getName()) {
         id = landing;
         selected = null;
         openProfile();

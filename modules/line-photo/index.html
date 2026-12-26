@@ -1,0 +1,11 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เพิ่มรูปจาก LINE</title><link rel="stylesheet" href="style.css?v=1"></head><body>
+<main><form id="lineForm">
+<label for="lineFiles">อัปโหลดรูป</label>
+<input id="lineFiles" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
+<p id="lineCount" aria-live="polite"></p>
+<label for="lineDetail">รายละเอียด</label>
+<textarea id="lineDetail" name="details" rows="4" maxlength="1800" required></textarea>
+<button id="lineSubmit" type="submit">บันทึก</button>
+<p id="lineStatus" role="status" aria-live="polite"></p>
+<a id="lineAuthorize" target="_blank" rel="noopener noreferrer" hidden>เปิดสิทธิ์การบันทึก</a>
+</form></main><script src="script.js?v=1"></script></body></html>

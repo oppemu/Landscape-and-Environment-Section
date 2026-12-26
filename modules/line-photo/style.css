@@ -1,0 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&display=swap');
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f5f7f5;color:#172b25;font:16px/1.5 Anuphan,system-ui,sans-serif}
+main{width:min(100%,530px);margin:auto;padding:16px}
+form{display:grid;gap:8px;background:white;border:1px solid #dbe6df;border-radius:12px;padding:16px}
+label{font-weight:700}input,textarea,button{font:inherit;width:100%;min-width:0;border-radius:8px;border:1px solid #cddbd2;padding:9px;color:inherit}
+input::file-selector-button{font:inherit;border:0;border-radius:6px;padding:5px 10px;margin-inline-end:8px;background:#e7f2eb;color:#183f2c;cursor:pointer}
+textarea{resize:vertical}button{min-height:44px;background:#214f39;color:white;border:0;cursor:pointer}button:disabled{opacity:.55}
+p{margin:0;font-size:.9rem}p:empty{display:none}#lineStatus[data-error=true]{color:#992c24}a{color:#214f39}
