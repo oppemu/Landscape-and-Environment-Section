@@ -3,6 +3,7 @@
 const $=id=>document.getElementById(id), {tz,live:liveMode}=window.TODAY_CONFIG;
 const embedded=new URLSearchParams(location.search).get('embed')==='1';
 const hub=(()=>{try{return embedded&&parent!==window&&parent.location.origin===location.origin?parent:null;}catch(_){return null;}})();
+if(hub)document.body.classList.add('activity-embedded');
 const live=embedded||liveMode===true||!!window.google?.script?.run;
 const isHidden=()=>document.hidden||(!!hub&&hub.location.hash!=='#today-activity');
 function readActivity(method,...args){

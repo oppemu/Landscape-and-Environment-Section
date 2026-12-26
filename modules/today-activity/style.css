@@ -28,3 +28,21 @@ dialog{width:min(calc(100% - 24px),590px);max-height:min(88dvh,760px);border:1px
 .event-report{border:1px solid var(--line);background:#faf9fd;border-radius:9px;padding:12px 13px}.event-sentence{font-size:1rem;line-height:1.7;overflow-wrap:anywhere}
 
 #feed .photo-placeholder.no-image{background:#f2eff7;color:var(--muted);font-size:.9rem;font-weight:600}
+
+/* Keep date controls in the header while the report gallery scrolls. */
+html{scroll-padding-top:160px}
+.activity-header{position:sticky;top:0;z-index:10;display:block;margin:0;background:#fff;border-bottom:1px solid var(--line)}
+.activity-header-inner{width:min(100%,520px);margin:auto;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 12px}
+.activity-header .date-tools{justify-content:space-between;gap:8px}
+.activity-header .date-tools label{min-height:44px}
+.activity-header .period-nav{margin:0}
+.activity-header .period-nav button{white-space:nowrap}
+.activity-embedded #activityTitle{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(min-width:720px){
+ html{scroll-padding-top:80px}
+ .activity-header-inner{width:min(100%,1580px);flex-direction:row;align-items:center;justify-content:flex-end;gap:14px;padding:8px clamp(20px,3vw,40px)}
+ .activity-header h1{margin-inline-end:auto}
+ .activity-header .date-tools{flex-wrap:nowrap}
+ .activity-header .period-nav{flex:none}
+}
+@media(min-width:1080px){.activity-header-inner{width:min(100%,1240px)}}
