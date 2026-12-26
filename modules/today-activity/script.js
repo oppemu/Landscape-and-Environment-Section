@@ -177,14 +177,13 @@ function render(){
   for(const photo of row.photos){
    const button=add('button',track,'','photo-tile');button.type='button';
    button.setAttribute('aria-label','ดูรายละเอียด: '+row.type+' · '+photo.label);slides.push(button);
-   const k=photo.previewKey||photo.src;
-   const hadPrepared=photo===row.photos[0]&&preparedCovers.has(k), readyCover=hadPrepared?preparedCovers.get(k):null;
-   if(hadPrepared&&!readyCover){add('span',button,'แสดงรูปไม่ได้','photo-placeholder');button.onclick=()=>showDetail(row,photo,button);starters.push(()=>{});continue;}
-   const pic=readyCover?readyCover.cloneNode():add('img',button);if(readyCover)button.append(pic);pic.loading='eager';pic.alt=photo.label;pic.referrerPolicy='no-referrer';
+   const pic=add('img',button);pic.loading='eager';pic.alt=photo.label;pic.referrerPolicy='no-referrer';
+   const cached=photoCache.get(photo.previewKey);
+   if(cached)pic.src=cached;
    pic.addEventListener('load',()=>{if(slides[active]===button&&carousels.has(frame))frame.prefetch?.();});
    pic.addEventListener('error',()=>{pic.remove();add('span',button,'แสดงรูปไม่ได้','photo-placeholder');},{once:true});
    button.onclick=()=>{if(Date.now()>ignoreTap)showDetail(row,photo,button);};
-   let started=!!readyCover;starters.push(()=>{if(started)return;started=true;if(live&&photo.previewKey)queueImage(photo,pic);else pic.src=photo.src;});
+   let started=!!cached;starters.push(()=>{if(started)return;started=true;if(live&&photo.previewKey)queueImage(photo,pic);else pic.src=photo.src;});
   }
   if('IntersectionObserver' in window){
    const first=new IntersectionObserver(es=>{if(!es.some(e=>e.isIntersecting))return;first.disconnect();starters[active]();},{rootMargin:'240px'});first.observe(frame);
@@ -219,44 +218,25 @@ function render(){
 
 }
 const requests=new Map(),photoCache=new Map();let photoTimer=0,photoBatches=0,warmBatches=0;
-let preparedCovers=new Map();
 function lookupPhoto(photo, img, warm=false){
  const key=photo.previewKey,cached=photoCache.get(key);
  if(cached){if(img)img.src=cached;return;}
  if(!live){if(img)img.src=photo.src;return;}
  let job=requests.get(key);
- if(!job){job={photo,targets:new Set(),pending:false,warm:false,waiters:[]};requests.set(key,job);}
+ if(!job){job={photo,targets:new Set(),pending:false,warm:false};requests.set(key,job);}
  if(img)job.targets.add(img);if(warm)job.warm=true;
  if(!photoTimer)photoTimer=setTimeout(pumpImages,20);
 }
 function queueImage(photo,img){lookupPhoto(photo,img);}
-function prepareCover(photo,epoch){
- const key=photo.previewKey, cached=photoCache.get(key);
- const decode=src=>new Promise(resolve=>{
-  if(!src){resolve(null);return;}
-  const img=new Image();
-  const timeout=setTimeout(()=>finish(null),6500);
-  const finish=result=>{clearTimeout(timeout);img.onload=img.onerror=null;resolve(result);};
-  img.onload=()=>finish(img);img.onerror=()=>finish(null);img.src=src;
- });
- if(cached)return decode(cached);
- if(!key)return decode(photo.src);
- return new Promise(resolve=>{
-  lookupPhoto(photo,null,true);
-  const job=requests.get(key);
-  if(!job){resolve(photoCache.get(key)||null);return;}
-  job.waiters.push({epoch,resolve});
- }).then(src=>epoch===paintEpoch?decode(src||photo.src):null);
-}
 function pumpImages(){
  photoTimer=0;
  if(isHidden()&&!photoBatches)return;
- for(const [key,item] of requests)if(!item.pending&&!item.warm&&![...item.targets].some(e=>e.isConnected)&&!item.waiters.some(w=>w.epoch===paintEpoch))requests.delete(key);
+ for(const [key,item] of requests)if(!item.pending&&!item.warm&&![...item.targets].some(e=>e.isConnected))requests.delete(key);
  while(photoBatches<3){
   const candidates=[...requests].filter(([,item])=>!item.pending);
-  const front=candidates.filter(([,item])=>[...item.targets].some(e=>e.isConnected)||item.waiters.some(w=>w.epoch===paintEpoch));
+  const front=candidates.filter(([,item])=>[...item.targets].some(e=>e.isConnected));
   const warm=front.length===0;if(warm&&(warmBatches>=2||isHidden()))return;
-  const batch=(warm?candidates.filter(([,item])=>item.warm):front).slice(0,warm?5:priorityPhoto&&!front.some(([,item])=>item.waiters.some(w=>w.epoch===paintEpoch))?1:5);
+  const batch=(warm?candidates.filter(([,item])=>item.warm):front).slice(0,warm?5:priorityPhoto?1:5);
   if(!batch.length)return;
   for(const [,item] of batch)item.pending=true;
   if(!warm)priorityPhoto=false;photoBatches++;if(warm)warmBatches++;
@@ -265,7 +245,6 @@ function pumpImages(){
     const imgData=data?.[key];
     if(imgData)cachePhoto(key,imgData);else if(item.warm)warmFailures.set(key,Date.now()+120000);
     for(const img of item.targets)if(img.isConnected)img.src=imgData||item.photo.src;
-    for(const w of item.waiters)w.resolve(imgData||null);
     requests.delete(key);
    }
    photoBatches--;if(warm)warmBatches--;markWarmState();pumpImages();
@@ -298,14 +277,16 @@ const HIST_TTL=480000, CURRENT_TTL=120000;
 const shiftDate=(day,n)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 const selected=()=>{const day=$('monthMode').checked?'':$('day').value||key();return [day?day.slice(0,7):$('month').value||key().slice(0,7),day];};
 let paintEpoch=0,shown=null,preloadEpoch=0,warmTimer=0;
+const decodedCovers=new Map();
 function cachePhoto(k,data){
  if(!k||!data)return;
  const old=photoCache.get(k);if(old)photoCacheChars-=old.length;
  photoCache.delete(k);photoCache.set(k,data);photoCacheChars+=data.length;
+ warmCover(k);
  while(photoCacheChars>40*1024*1024||photoCache.size>900){
   let evict;for(const candidate of photoCache.keys())if(!protectedCovers.has(candidate)&&candidate!==k){evict=candidate;break;}
   if(!evict)evict=photoCache.keys().next().value;
-  photoCacheChars-=photoCache.get(evict).length;photoCache.delete(evict);
+  photoCacheChars-=photoCache.get(evict).length;photoCache.delete(evict);decodedCovers.delete(evict);
  }
 }
 function sameReports(a,b){return a.length===b.length&&a.every((row,i)=>JSON.stringify(row)===JSON.stringify(b[i]));}
@@ -341,6 +322,17 @@ function stepPeriod(delta){
 }
 const warmFailures=new Map(); let protectedCovers=new Set(),photoCacheChars=0;
 let warmTargets={back:[],next:[]};
+// Prepare visible covers in advance where possible, without blocking day selection.
+function warmCover(k){
+ const src=photoCache.get(k);
+ if(!src||!protectedCovers.has(k)||decodedCovers.has(k))return;
+ const image=new Image();
+ image.decoding='async';
+ image.src=src;
+ decodedCovers.set(k,image);
+ image.decode?.().catch(()=>{if(decodedCovers.get(k)===image)decodedCovers.delete(k);});
+ while(decodedCovers.size>64)decodedCovers.delete(decodedCovers.keys().next().value);
+}
 function markWarmState(){
  for(const [btn,keys] of [['prevDay',warmTargets.back],['nextDay',warmTargets.next]]){
   const el=$(btn);if(!keys.length){delete el.dataset.photoReady;el.removeAttribute('title');continue;}
@@ -353,62 +345,49 @@ function scheduleWarm(month,day){
  if(!live||isHidden()){warmTargets={back:[],next:[]};markWarmState();return;}
  const entry=months.get(month);if(!entry)return;
  const anchor=day||[...entry.byDay.keys()].sort().at(-1)||month+'-01';
- const dateNum=d=>Number(d.slice(-2));
- const dates=[...entry.byDay.keys()].filter(d=>d.startsWith(month)&&d<=key()).sort((a,b)=>Math.abs(dateNum(a)-dateNum(anchor))-Math.abs(dateNum(b)-dateNum(anchor))||b.localeCompare(a));
- const covers=new Map(dates.map(d=>[d,(entry.byDay.get(d)||[]).flatMap(r=>r.photos.slice(0,1)).filter(p=>p.previewKey)]));
+ const adjacent=day?[shiftDate(day,-1),shiftDate(day,1)].filter(d=>d<=key()&&!d.startsWith(month)):[];
+ const stamp=d=>Date.parse(d+'T12:00:00Z');
+ const dates=[...new Set([...entry.byDay.keys(),...adjacent])].filter(d=>d<=key()).sort((a,b)=>Math.abs(stamp(a)-stamp(anchor))-Math.abs(stamp(b)-stamp(anchor))||b.localeCompare(a));
+ const covers=new Map(dates.map(d=>[d,(months.get(d.slice(0,7))?.byDay.get(d)||[]).flatMap(r=>r.photos.slice(0,1)).filter(p=>p.previewKey)]));
  const forDay=d=>covers.get(d)||[];
  warmTargets={back:day?forDay(shiftDate(day,-1)).slice(0,5).map(p=>p.previewKey):[],next:day?forDay(shiftDate(day,1)).slice(0,5).map(p=>p.previewKey):[]};
  protectedCovers=new Set(dates.flatMap(d=>forDay(d).slice(0,5).map(p=>p.previewKey)));markWarmState();
  warmTimer=setTimeout(()=>{
    if(epoch!==preloadEpoch||isHidden())return;
+   for(const d of adjacent){
+    const borderMonth=d.slice(0,7);
+    if(!months.has(borderMonth)&&!monthlyJobs.has(borderMonth)){
+     monthlyData(borderMonth).then(()=>{if(epoch===preloadEpoch&&!isHidden())scheduleWarm(month,day);},()=>{});
+    }
+   }
    const visibleDays=dates.filter(d=>d!==day);
    const priority=[...dates.flatMap(d=>forDay(d).slice(0,5)),...visibleDays.flatMap(d=>forDay(d).slice(5,25)),...dates.flatMap(d=>forDay(d).slice(d===day?5:25))];
    const wanted=new Map(priority.map(p=>[p.previewKey,p]));
-   for(const [k,item] of requests)if(!item.pending&&item.warm){item.warm=false;if(![...item.targets].some(e=>e.isConnected)&&!item.waiters.some(w=>w.epoch===paintEpoch))requests.delete(k);}
-   for(const [k,photo] of wanted)if(!photoCache.has(k)&&(warmFailures.get(k)||0)<Date.now())lookupPhoto(photo,null,true);
+   for(const [k,item] of requests)if(!item.pending&&item.warm){item.warm=false;if(![...item.targets].some(e=>e.isConnected))requests.delete(k);}
+   for(const [k,photo] of wanted){if(photoCache.has(k))warmCover(k);else if((warmFailures.get(k)||0)<Date.now())lookupPhoto(photo,null,true);}
    pumpImages();
  },65);
 }
-async function showPeriod(entry,month,day,id){
+function showPeriod(entry,month,day,id){
+ if(id!==paintEpoch)return;
  const period=day||month, next=day?(entry.byDay.get(day)||emptyReports):entry.rows;
- const switching=shown!==null&&lastMonth!==period;
- const changed=shown!==next, notices=[];
+ const changed=shown!==next, switched=lastMonth!==period, notices=[];
  if(!next.length)notices.push('ยังไม่มีรายงานใน'+(day?'วันที่เลือก':'เดือนที่เลือก'));
  if(entry.warnings.length)notices.push('บางชีทยังอ่านไม่ได้: '+entry.warnings.join(' · '));
- scheduleWarm(month,day);
- let prepared=new Map();
- if(live&&switching&&next.length){
-  const first=next.filter(row=>row.photos.length).slice(0,25).map(row=>row.photos[0]);
-  if(first.length){
-   $('status').textContent='กำลังเตรียมรูปของวันที่เลือก ระหว่างนี้ยังแสดงรายการเดิม';
-   const jobs=first.map(async photo=>[photo.previewKey||photo.src,await prepareCover(photo,id)]);
-   let timer;
-   const results=new Map();
-   jobs.forEach(job=>job.then(([k,img])=>results.set(k,img)));
-   await Promise.race([Promise.all(jobs),new Promise(resolve=>{timer=setTimeout(resolve,18000);})]);
-   clearTimeout(timer);
-   if(id!==paintEpoch)return;
-   if(results.size!==new Set(first.map(p=>p.previewKey||p.src)).size){
-    $('status').textContent='รูปของวันที่เลือกยังเตรียมไม่ครบ ลองอีกครั้งได้ โดยยังแสดงรายการเดิม';
-    $('retry').hidden=false;return;
-   }
-   prepared=results;
-  }
- }
- if(id!==paintEpoch)return;
- if(lastMonth!==period){limit=25;lastMonth=period;}
+ if(switched){limit=25;lastMonth=period;}
  $('status').textContent=notices.join(' · ');
- if(changed){rows=next;shown=next;preparedCovers=prepared;render();}
+ if(changed||switched){rows=next;shown=next;render();}
+ scheduleWarm(month,day);
 }
 async function refresh(options){
  syncNav();const id=++paintEpoch;const [month,day]=selected(),period=day||month,force=options===true;
  const cached=months.get(month);$('retry').hidden=true;
  try{
-  if(cached&&(!force||shown===null||lastMonth!==period)){await showPeriod(cached,month,day,id);if(!force||id!==paintEpoch||$('retry').hidden===false)return;}
+  if(cached&&(!force||shown===null||lastMonth!==period)){showPeriod(cached,month,day,id);if(!force||id!==paintEpoch||$('retry').hidden===false)return;}
   if(!cached){$('status').textContent=shown?'กำลังเตรียมข้อมูลเดือนที่เลือก ระหว่างนี้ยังแสดงรายการเดิม':'กำลังเตรียมข้อมูลของเดือนนี้…';}
   const data=await monthlyData(month,force);
   if(id!==paintEpoch||(selected()[1]||selected()[0])!==period)return;
-  await showPeriod(data,month,day,id);
+  showPeriod(data,month,day,id);
  }catch(e){if(id!==paintEpoch)return;$('status').textContent=e?.code==='GALLERY_SIGN_IN'?'เปิดรายงานจริงไม่ได้ กรุณาใช้บัญชีมหิดลที่มีสิทธิ์ แล้วกดลองใหม่':/permission|insufficient|สิทธิ์|authorization|scope/i.test(String(e?.message||e))?'เปิดข้อมูลไม่ได้ด้วยสิทธิ์บัญชีนี้':(e?.code==='GALLERY_SOURCE_UNAVAILABLE'?'ยังไม่ได้เชื่อมข้อมูลจริงในแอป':'โหลดรายงานไม่สำเร็จ ลองใหม่อีกครั้ง');$('retry').hidden=false;}
 }
 $('demo').hidden=live;$('day').value=key();$('month').value=key().slice(0,7);
@@ -428,7 +407,7 @@ async function checkReports(){
   if(reconcile)lastFullRead=Date.now();
   if(id!==paintEpoch||lastMonth!==period||isHidden()||dialog.open)return;
   const next=day?(fresh.byDay.get(day)||emptyReports):fresh.rows;
-  if(next!==shown||fresh.warnings.join(' · ')!==(old?.warnings||[]).join(' · '))await showPeriod(fresh,month,day,id);
+  if(next!==shown||fresh.warnings.join(' · ')!==(old?.warnings||[]).join(' · '))showPeriod(fresh,month,day,id);
  }catch(_){/* Leave current reports available; retry on the next check. */}
  finally{checkingReports=false;}
 }

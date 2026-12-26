@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const modules = [
-    ['today-activity', 'กิจกรรมวันนี้', 'today-activity/index.html?embed=1&v=gas1', 'report'],
+    ['today-activity', 'กิจกรรมวันนี้', 'today-activity/index.html?embed=1&v=quickday1', 'report'],
     ['general', 'ขยะทั่วไป · เทศบาล', 'https://oppemu.github.io/oppe-waste-general/modules/general/index.html?v=20261211-point-controls', 'report'],
     ['food', 'เก็บเศษอาหาร', 'https://oppemu.github.io/oppe-waste-food/modules/food/index.html?v=20261130-food-coworkers', 'bowl'],
     ['waste-point-cleaning', 'ทำความสะอาดจุดพักขยะ', 'https://oppemu.github.io/oppe-waste-waste-point-cleaning/modules/waste-point-cleaning/index.html?v=20261206-staff', 'check'],
